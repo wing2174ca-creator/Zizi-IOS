@@ -1,0 +1,11 @@
+# The assembled 306 MB webapp bundle must NOT be committed to GitHub
+# (file/repo size limits). It is rebuilt by tools/build_webapp.py —
+# locally from the staging dir, in CI from a fresh clone of the public
+# Zizi web repo (see .github/workflows/ios-verify.yml).
+webapp/
+webapp-manifest.json
+
+# The app icon PNG is binary and cannot travel through text-only push
+# channels. The repo carries it as icon-1024.json (base64 bundle);
+# tools/restore_icon.py writes the PNG back before building.
+App/ZiziStory/Assets.xcassets/AppIcon.appiconset/icon-1024.png
