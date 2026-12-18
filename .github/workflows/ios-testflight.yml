@@ -1,0 +1,107 @@
+# 《字字有故事》iOS 簽署並上載 TestFlight（草稿，未推送）
+# 放置位置：Zizi-iOS 倉庫 .github/workflows/ios-testflight.yml
+# 只限手動觸發；金鑰只存於倉庫 Actions 加密設定，絕不寫入檔案或對話。
+# 需要的加密設定（Settings → Secrets and variables → Actions）：
+#   ASC_KEY_ID      App Store Connect API 金鑰編號
+#   ASC_ISSUER_ID   發行者編號
+#   ASC_KEY_P8      .p8 金鑰檔的完整文字內容
+#   APPLE_TEAM_ID   開發者團隊識別碼（10 個字元，不是密碼）
+name: iOS sign and upload to TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Build number (must increase every upload)"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the live web app source (public Zizi repo)
+        uses: actions/checkout@v4
+        with:
+          repository: wing2174ca-creator/Zizi
+          path: zizi-web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Assemble the self-contained webapp bundle
+        env:
+          ZIZI_SRC: ${{ github.workspace }}/zizi-web
+          ZIZI_DST: ${{ github.workspace }}/webapp
+          ZIZI_ICON_SRC: ${{ github.workspace }}/zizi-web
+        run: python3 tools/build_webapp.py
+      - name: Check restored asset integrity
+        run: python3 tools/check_assets.py webapp zizi-web
+      - name: Restore the app icon PNG from its base64 bundle
+        run: python3 tools/restore_icon.py
+      - name: Verify Xcode 26 or later
+        run: |
+          xcodebuild -version
+          major=$(xcodebuild -version | head -1 | sed -E 's/Xcode ([0-9]+).*/\1/')
+          if [ "$major" -lt 26 ]; then
+            echo "Xcode $major is below the upload minimum of 26" >&2
+            exit 1
+          fi
+      - name: Write the API key to a temporary file
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Archive (automatic signing via API key)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          xcodebuild -project App/ZiziStory.xcodeproj -scheme ZiziStory \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/ZiziStory.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            archive
+      - name: Export and upload to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/ZiziStory.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Remove the temporary API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
