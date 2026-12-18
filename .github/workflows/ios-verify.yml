@@ -1,0 +1,47 @@
+# 《字字有故事》iOS 外殼編譯驗證（無簽署）
+# 放置位置：以 ios/ 為獨立倉庫（Zizi-iOS）根目錄，本檔路徑即正確。
+# 流程：先從公開的網站倉庫 wing2174ca-creator/Zizi 取得現行網頁版檔案，
+# 以 tools/build_webapp.py 在建置機上組裝自包含 webapp（移除服務程式與
+# PWA 清單、注入 iOS 設定與原生橋接、付費牆在 iOS 包預設開啟），再把
+# App 圖示 PNG 由 base64 包還原，最後以無簽署方式編譯外殼。
+# 注意：本流程驗證「外殼＋真實 webapp 可編譯」，不是正式出廠包；
+# 簽署、TestFlight 與上載須待加入 Apple 付費開發者計劃後另行處理。
+name: iOS shell compile verification (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "App/**"
+      - "tools/**"
+      - "webapp-src/**"
+      - ".github/workflows/ios-verify.yml"
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the live web app source (public Zizi repo)
+        uses: actions/checkout@v4
+        with:
+          repository: wing2174ca-creator/Zizi
+          path: zizi-web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Assemble the self-contained webapp bundle from the live web source
+        env:
+          ZIZI_SRC: ${{ github.workspace }}/zizi-web
+          ZIZI_DST: ${{ github.workspace }}/webapp
+          ZIZI_ICON_SRC: ${{ github.workspace }}/zizi-web
+        run: python3 tools/build_webapp.py
+      - name: Restore the app icon PNG from its base64 bundle
+        run: python3 tools/restore_icon.py
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build (unsigned, generic destination)
+        run: |
+          xcodebuild -project App/ZiziStory.xcodeproj -scheme ZiziStory \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
