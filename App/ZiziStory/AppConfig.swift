@@ -13,10 +13,10 @@ enum AppConfig {
 }
 
 enum UnlockProduct {
-    /// StoreKit 一次解鎖產品識別碼【預留值，尚未建立】。
+    /// StoreKit 一次解鎖產品識別碼（2026-12-18 已於 App Store Connect 建立）。
     /// 待 Wing 加入 Apple 付費開發者計劃後，於 App Store Connect 建立
     /// 非消耗型 App 內購買（Non-Consumable）產品，價格 CA$19.99，
     /// 並把此常數與 webapp/ios-config.js 的 productId 同步改為正式值。
-    static let id = "ca.zizistory.app.unlock.full.PLACEHOLDER"
+    static let id = "ca.zizistory.app.fullunlock"
     static let priceCAD = 19.99
 }
