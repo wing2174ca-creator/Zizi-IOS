@@ -35,9 +35,9 @@ jobs:
           ZIZI_DST: ${{ github.workspace }}/webapp
           ZIZI_ICON_SRC: ${{ github.workspace }}/zizi-web
         run: python3 tools/build_webapp.py
-            - name: Check restored asset integrity
-                    run: python3 tools/check_assets.py "${{ github.workspace }}/webapp" "${{ github.workspace }}/zizi-web"
-                    - name: Restore the app icon PNG from its base64 bundle
+       - name: Check restored asset integrity
+        run: python3 tools/check_assets.py "${{ github.workspace }}/webapp" "${{ github.workspace }}/zizi-web"
+      - name: Restore the app icon PNG from its base64 bundle
         run: python3 tools/restore_icon.py
       - name: Show Xcode version
         run: xcodebuild -version
