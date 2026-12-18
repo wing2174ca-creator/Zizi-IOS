@@ -14,6 +14,7 @@
 		62EE4E98C86E03687A5B87E4 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28E1FD344F95189B4BB5E74B /* AppConfig.swift */; };
 		7D5DA1DBC3CE217E2F970945 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BEA01C275CA790E350F6274F /* Assets.xcassets */; };
 		7A379F8A840D8BFE831112B9 /* webapp in Resources */ = {isa = PBXBuildFile; fileRef = 5D945A163B68E524218F9EE8 /* webapp */; };
+		4A5B6C7D8E9F0A1B2C3D4E5F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3F9A1B2C4D5E6F708192A3B4 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +25,7 @@
 		DFF2A17221AB11947DF5E42B /* StoreKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitManager.swift; sourceTree = "<group>"; };
 		28E1FD344F95189B4BB5E74B /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		BEA01C275CA790E350F6274F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3F9A1B2C4D5E6F708192A3B4 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5D945A163B68E524218F9EE8 /* webapp */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ../webapp; sourceTree = SOURCE_ROOT; };
 		A81F69086DC650951AB5C636 /* ZiziStory.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ZiziStory.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -46,6 +48,7 @@
 				DFF2A17221AB11947DF5E42B /* StoreKitManager.swift */,
 				28E1FD344F95189B4BB5E74B /* AppConfig.swift */,
 				BEA01C275CA790E350F6274F /* Assets.xcassets */,
+				3F9A1B2C4D5E6F708192A3B4 /* PrivacyInfo.xcprivacy */,
 			); path = ZiziStory; sourceTree = "<group>"; };
 		85E005E19D993EEF243B755F /* Products */ = {isa = PBXGroup; children = (
 				A81F69086DC650951AB5C636 /* ZiziStory.app */,
@@ -90,6 +93,7 @@
 		E608219433386C71A6D94C94 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				7D5DA1DBC3CE217E2F970945 /* Assets.xcassets in Resources */,
 				7A379F8A840D8BFE831112B9 /* webapp in Resources */,
+				4A5B6C7D8E9F0A1B2C3D4E5F /* PrivacyInfo.xcprivacy in Resources */,
 			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
@@ -122,6 +126,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "字字有故事";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "字字有故事需要使用麥克風，讓家長在本機錄製字詞讀音。錄音只儲存在本機，不會上傳。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -140,6 +145,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "字字有故事";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "字字有故事需要使用麥克風，讓家長在本機錄製字詞讀音。錄音只儲存在本機，不會上傳。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
