@@ -11,8 +11,16 @@ and PWA/Android/GitHub-only files (sw.js, manifest.webmanifest, .nojekyll,
 Patches ONLY the copied index.html: removes the <link rel=manifest> tag and
 the v176 service-worker registration <script> block, and injects
 ios-config.js (head) + ios-bridge.js (before </body>).
+After copying, restore_assets.restore() decodes every base64 media pack in
+the bundle into real files under assets/<pack>/ and rewrites each pack JSON
+as a path index (report: ../restore-report.json), then
+restore_assets.apply_patches() rewrites the copied JS/index.html
+consumption points with an exact-string patch table (any count mismatch
+aborts the build). Source files are never modified.
 """
 import os, shutil, sys, hashlib, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import restore_assets
 SRC = os.environ.get("ZIZI_SRC") or os.path.expanduser("~/workspace/github-pages-update")
 ICON_SRC = os.environ.get("ZIZI_ICON_SRC") or os.path.expanduser("~/workspace/goals/children-s-traditional-chinese-learning-app/files/app-icon")
 DST = os.environ.get("ZIZI_DST") or os.path.expanduser("~/workspace/goals/children-s-traditional-chinese-learning-app/ios/webapp")
@@ -49,10 +57,18 @@ def main():
     if "</body>" in s: s=s.replace("</body>","<script src=\"ios-bridge.js\"></script>\n</body>",1)
     else: s=s+"\n<script src=\"ios-bridge.js\"></script>\n"
     open(ip,"w",encoding="utf-8").write(s)
+    # restore base64 media packs into real files, then patch the copies
+    pre_total=sum(os.path.getsize(os.path.join(DST,n)) for n in copied)
+    restore_assets.restore(DST, os.path.join(DST,"..","restore-report.json"))
+    restore_assets.apply_patches(DST)
+    print(f"pre-restore copiedBytes={pre_total}")
     total=0; manifest=[]
-    for name in sorted(os.listdir(DST)):
-        p=os.path.join(DST,name); sz=os.path.getsize(p); total+=sz
-        manifest.append({"file":name,"bytes":sz,"sha256":hashlib.sha256(open(p,'rb').read()).hexdigest()})
+    for root,dirs,names in os.walk(DST):
+        dirs.sort()
+        for name in sorted(names):
+            p=os.path.join(root,name); rel=os.path.relpath(p,DST); sz=os.path.getsize(p); total+=sz
+            manifest.append({"file":rel,"bytes":sz,"sha256":hashlib.sha256(open(p,'rb').read()).hexdigest()})
+    manifest.sort(key=lambda e:e["file"])
     json.dump({"source":"github-pages-update v187 staging","files":len(manifest),"totalBytes":total,"entries":manifest},
               open(os.path.join(DST,"..","webapp-manifest.json"),"w",encoding="utf-8"),ensure_ascii=False,indent=1)
     print(f"files={len(manifest)} totalBytes={total} totalMiB={total/1048576:.1f}")
