@@ -1,7 +1,12 @@
 # 《字字有故事》iOS 簽署並上載 TestFlight
 # 放置位置：Zizi-iOS 倉庫 .github/workflows/ios-testflight.yml
 # 只限手動觸發；金鑰只存於倉庫 Actions 加密設定，絕不寫入檔案或對話。
-# 方案 C：封存不簽署，匯出時才以 API 金鑰自動簽署（團隊無已登記裝置）。
+# 方案 A：團隊已登記一部裝置，封存以 API 金鑰自動簽署（雲端代管）。
+# 需要的加密設定（Settings → Secrets and variables → Actions）：
+#   ASC_KEY_ID      App Store Connect API 金鑰編號
+#   ASC_ISSUER_ID   發行者編號
+#   ASC_KEY_P8      .p8 金鑰檔的完整文字內容
+#   APPLE_TEAM_ID   開發者團隊識別碼（10 個字元，不是密碼）
 name: iOS sign and upload to TestFlight
 on:
   workflow_dispatch:
@@ -52,8 +57,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
-      - name: Archive (unsigned; signing happens at export — plan C)
+      - name: Archive (automatic signing via API key)
         env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
@@ -61,7 +68,10 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/ZiziStory.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive
