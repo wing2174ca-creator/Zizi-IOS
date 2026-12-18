@@ -1,0 +1,165 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = { };
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2832F65C3127072FA9E7CB16 /* ZiziStoryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EA76A4658F2D8B5F955EC9B /* ZiziStoryApp.swift */; };
+		84811904E0ED147DCEFB71B7 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52A01B754D60FA892766C1E /* ContentView.swift */; };
+		5B57E3A402FB96D28908BF7D /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2264C0E030668CA344FE98D /* WebView.swift */; };
+		6B08FD505194C468B220EB9E /* WebSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858E316FB2BEC25E26CD9941 /* WebSchemeHandler.swift */; };
+		C2ABF46CCDB59DE91D8AB908 /* StoreKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF2A17221AB11947DF5E42B /* StoreKitManager.swift */; };
+		62EE4E98C86E03687A5B87E4 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28E1FD344F95189B4BB5E74B /* AppConfig.swift */; };
+		7D5DA1DBC3CE217E2F970945 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BEA01C275CA790E350F6274F /* Assets.xcassets */; };
+		7A379F8A840D8BFE831112B9 /* webapp in Resources */ = {isa = PBXBuildFile; fileRef = 5D945A163B68E524218F9EE8 /* webapp */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		9EA76A4658F2D8B5F955EC9B /* ZiziStoryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZiziStoryApp.swift; sourceTree = "<group>"; };
+		E52A01B754D60FA892766C1E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		A2264C0E030668CA344FE98D /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
+		858E316FB2BEC25E26CD9941 /* WebSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSchemeHandler.swift; sourceTree = "<group>"; };
+		DFF2A17221AB11947DF5E42B /* StoreKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitManager.swift; sourceTree = "<group>"; };
+		28E1FD344F95189B4BB5E74B /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		BEA01C275CA790E350F6274F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5D945A163B68E524218F9EE8 /* webapp */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ../webapp; sourceTree = SOURCE_ROOT; };
+		A81F69086DC650951AB5C636 /* ZiziStory.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ZiziStory.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		9CB4ADEBEF24B32B015F748C /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		694152F272D93784BB239202 = {isa = PBXGroup; children = (
+				0DE51DFE753BDA161E19A00F /* ZiziStory */,
+				5D945A163B68E524218F9EE8 /* webapp */,
+				85E005E19D993EEF243B755F /* Products */,
+			); sourceTree = "<group>"; };
+		0DE51DFE753BDA161E19A00F /* ZiziStory */ = {isa = PBXGroup; children = (
+				9EA76A4658F2D8B5F955EC9B /* ZiziStoryApp.swift */,
+				E52A01B754D60FA892766C1E /* ContentView.swift */,
+				A2264C0E030668CA344FE98D /* WebView.swift */,
+				858E316FB2BEC25E26CD9941 /* WebSchemeHandler.swift */,
+				DFF2A17221AB11947DF5E42B /* StoreKitManager.swift */,
+				28E1FD344F95189B4BB5E74B /* AppConfig.swift */,
+				BEA01C275CA790E350F6274F /* Assets.xcassets */,
+			); path = ZiziStory; sourceTree = "<group>"; };
+		85E005E19D993EEF243B755F /* Products */ = {isa = PBXGroup; children = (
+				A81F69086DC650951AB5C636 /* ZiziStory.app */,
+			); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		12BE0ED3031963D800112B3C /* ZiziStory */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E60E18B5ABE793CEB2AA4B2D /* Build configuration list for PBXNativeTarget "ZiziStory" */;
+			buildPhases = (
+				43E665ED8F077276CDBC6BCE /* Sources */,
+				9CB4ADEBEF24B32B015F748C /* Frameworks */,
+				E608219433386C71A6D94C94 /* Resources */,
+			);
+			buildRules = ( );
+			dependencies = ( );
+			name = ZiziStory;
+			productName = ZiziStory;
+			productReference = A81F69086DC650951AB5C636 /* ZiziStory.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D644944C8B3F8A7D47DD06DA /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1500; LastUpgradeCheck = 1500; TargetAttributes = {12BE0ED3031963D800112B3C = {CreatedOnToolsVersion = 15.0;};};};
+			buildConfigurationList = 3252A857A801EAC5D4C9F32C /* Build configuration list for PBXProject "ZiziStory" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			knownRegions = (en, Base, "zh-Hant");
+			mainGroup = 694152F272D93784BB239202;
+			productRefGroup = 85E005E19D993EEF243B755F /* Products */;
+			targets = (
+				12BE0ED3031963D800112B3C /* ZiziStory */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E608219433386C71A6D94C94 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				7D5DA1DBC3CE217E2F970945 /* Assets.xcassets in Resources */,
+				7A379F8A840D8BFE831112B9 /* webapp in Resources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		43E665ED8F077276CDBC6BCE /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				2832F65C3127072FA9E7CB16 /* ZiziStoryApp.swift in Sources */,
+				84811904E0ED147DCEFB71B7 /* ContentView.swift in Sources */,
+				5B57E3A402FB96D28908BF7D /* WebView.swift in Sources */,
+				6B08FD505194C468B220EB9E /* WebSchemeHandler.swift in Sources */,
+				C2ABF46CCDB59DE91D8AB908 /* StoreKitManager.swift in Sources */,
+				62EE4E98C86E03687A5B87E4 /* AppConfig.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		9DCC67245172EA2CC72182A8 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SWIFT_VERSION = 5.0;
+			}; name = Debug; };
+		7CF9D457F4CFD5643586968B /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SWIFT_VERSION = 5.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			}; name = Release; };
+		460D15BBAD3BB98AB475BD4A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "字字有故事";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ca.zizistory.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			}; name = Debug; };
+		C84979F3F97B046F50E4F90F /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "字字有故事";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ca.zizistory.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			}; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3252A857A801EAC5D4C9F32C /* Build configuration list for PBXProject "ZiziStory" */ = {isa = XCConfigurationList; buildConfigurations = (
+				9DCC67245172EA2CC72182A8 /* Debug */,
+				7CF9D457F4CFD5643586968B /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		E60E18B5ABE793CEB2AA4B2D /* Build configuration list for PBXNativeTarget "ZiziStory" */ = {isa = XCConfigurationList; buildConfigurations = (
+				460D15BBAD3BB98AB475BD4A /* Debug */,
+				C84979F3F97B046F50E4F90F /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = D644944C8B3F8A7D47DD06DA /* Project object */;
+}
