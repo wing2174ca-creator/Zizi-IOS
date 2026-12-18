@@ -47,3 +47,24 @@ jobs:
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             build
+
+      - name: Build for simulator (smoke test)
+        run: |
+          xcodebuild build -project App/ZiziStory.xcodeproj -scheme ZiziStory -destination 'generic/platform=iOS Simulator' -derivedDataPath "${{ github.workspace }}/DerivedData" CODE_SIGNING_ALLOWED=NO
+      - name: Boot simulator, install and launch
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin); [print(dev['udid']) or sys.exit() for rt in d['devices'].values() for dev in rt if 'iPhone' in dev['name']]")
+          echo "UDID: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP_PATH=$(find "${{ github.workspace }}/DerivedData" -name 'ZiziStory.app' -type d | head -1)
+          echo "App: $APP_PATH"
+          xcrun simctl install "$UDID" "$APP_PATH"
+          xcrun simctl launch "$UDID" ca.zizistory.app
+          sleep 10
+          xcrun simctl io "$UDID" screenshot "${{ github.workspace }}/smoke-launch.png"
+      - name: Upload smoke test screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-launch-screenshot
+          path: ${{ github.workspace }}/smoke-launch.png
