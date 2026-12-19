@@ -12,7 +12,8 @@
 | purchase | — | StoreKitManager.purchase() |
 | restore | — | StoreKitManager.restore()（AppStore.sync 後重查權益） |
 | print | — | UIPrintInteractionController 列印目前 WebView 視圖（viewPrintFormatter） |
-| speak | text, lang | AVSpeechSynthesizer 後備朗讀（僅當真機驗證 speechSynthesis 不可用時由網頁層改用） |
+| speak | text, lang | AVSpeechSynthesizer 後備朗讀（真機驗證確認 WKWebView 內 speechSynthesis 靜默失敗，v189 起網頁層中央朗讀 SPK272 偵測橋接存在即改用此通道） |
+| speakStop | — | 停止原生朗讀（stopSpeaking .immediate）；v189 新增，網頁層停止呼叫經 ZiziNative.stopSpeak() 或直接 postMessage 轉發 |
 
 ## 原生 → 網頁訊息
 | type | 參數 | 網頁行為 |
