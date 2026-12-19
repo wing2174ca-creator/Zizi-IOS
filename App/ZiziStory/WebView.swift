@@ -57,6 +57,7 @@ struct WebView: UIViewRepresentable {
             case "queryUnlockState", "webReady": pushUnlockState(store.isUnlocked)
             case "print": presentPrint()
             case "speak": speak(text: body["text"] as? String ?? "", lang: body["lang"] as? String ?? "")
+            case "speakStop": synthesizer.stopSpeaking(at: .immediate)
             default: break
             }
         }

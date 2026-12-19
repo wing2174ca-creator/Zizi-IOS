@@ -22,7 +22,8 @@
     requestPurchase: function () { post({ type: "purchase" }); },
     requestRestore: function () { post({ type: "restore" }); },
     printPage: function () { post({ type: "print" }); },
-    speak: function (text, lang) { post({ type: "speak", text: String(text || ""), lang: String(lang || "") }); }
+    speak: function (text, lang) { post({ type: "speak", text: String(text || ""), lang: String(lang || "") }); },
+    stopSpeak: function () { post({ type: "speakStop" }); }
   };
   window.ZiziNativePrint = window.ZiziNative.printPage;
   window.ZiziNativeReceive = function (msg) {
