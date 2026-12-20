@@ -18,7 +18,14 @@
      window.__ziziVoiceCheckResult(cbId, status) 回呼；status 形狀：
      {hasChinese: bool, chosenFor: {"zh-HK": 語言代碼或 null, "zh-TW": ...,
      "zh-CN": ..., "en": ...}}。最近一次結果同時寫入 window.ZiziVoiceStatus。
-     橋接載入時會自動查詢一次，家長頁可直接讀 ZiziVoiceStatus。 */
+     橋接載入時會自動查詢一次，家長頁可直接讀 ZiziVoiceStatus。
+   - v193 擴充：checkVoices 的 status 新增 voices 欄位：裝置可用中文聲音
+     清單 [{lang, name, quality}]（quality 為 "enhanced" 或 "default"）。
+   - v193 朗讀測試：window.ZiziNative.voiceTest(callback)，原生以粵語測試句
+     播放一次，經 window.__ziziVoiceTestResult(cbId, status) 回呼；status
+     形狀：{result: "ok"|"nostart"|"toofast"|"novoice"|"cancelled",
+     ms: 毫秒（如有）, voice: 實際所用聲音語言（如有）}。原生 7 秒未回應時
+     橋接以 {result:"timeout"} 回呼，不會懸空。 */
 (function () {
   "use strict";
   var cfg = window.ZIZI_IOS_CONFIG || {};
@@ -88,6 +95,28 @@
     post({ type: "checkVoices", cbId: id });
   }
 
+  /* ---------- v193 朗讀測試 ---------- */
+  var vtCbs = {}, vtSeq = 0;
+  window.__ziziVoiceTestResult = function (cbId, status) {
+    var cb = vtCbs[cbId];
+    if (cb) {
+      delete vtCbs[cbId];
+      try { cb(status); } catch (e) {}
+    }
+  };
+  function voiceTest(cb) {
+    var id = ++vtSeq;
+    window.ZiziNative._lastVoiceTestId = id;
+    if (typeof cb === "function") {
+      vtCbs[id] = cb;
+      setTimeout(function () {
+        var c = vtCbs[id];
+        if (c) { delete vtCbs[id]; try { c({ result: "timeout" }); } catch (e) {} }
+      }, 7000);
+    }
+    post({ type: "voiceTest", cbId: id });
+  }
+
   window.ZiziNative = {
     isIOSApp: true,
     isUnlocked: function () { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } },
@@ -96,7 +125,8 @@
     printPage: function () { post({ type: "print" }); },
     speak: function (text, lang) { post({ type: "speak", text: String(text || ""), lang: String(lang || "") }); },
     stopSpeak: function () { post({ type: "speakStop" }); },
-    checkVoices: checkVoices
+    checkVoices: checkVoices,
+    voiceTest: voiceTest
   };
   window.ZiziNativePrint = window.ZiziNative.printPage;
   window.ZiziNativeReceive = function (msg) {

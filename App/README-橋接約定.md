@@ -40,6 +40,40 @@ status 形狀：`{hasChinese: Bool, chosenFor: {"zh-HK": 語言代碼或 null,
 並於載入時自動查詢一次；原生 3 秒未回應時 callback 收到目前
 ZiziVoiceStatus 或 null，呼叫方應退回網頁層 getVoices() 檢查。
 
+## v193 音訊工作階段、朗讀測試與進程終止重載
+
+音訊工作階段：原生於首次朗讀（speak／voiceTest）前設定
+`AVAudioSession` 為 `.playback`／`.spokenAudio`（options `.duckOthers`）
+並 `setActive(true)`，令系統朗讀不受 iPhone 側邊靜音開關靜音（以往未
+設定，預設類別會被靜音掣靜音；網頁 `<audio>` 真人錄音不受影響）。
+
+後備鏈選聲補充：以 `speechVoices()` 掃描同系聲音池時，`quality` 為
+`.enhanced` 者優先；其餘選聲次序與 v192 相同（語言政策不變）。
+
+靜默失敗偵測：Coordinator 以 `AVSpeechSynthesizerDelegate` 追蹤每次
+朗讀——`didStart` 未在約 2 秒內出現，或 `didFinish` 在開始後 150ms
+內到達，視為靜默失敗；一般朗讀若要求中文，呼叫既有
+`window.ZiziVoiceMissing(lang)`（節流在網頁／橋接層）；朗讀測試則
+按下述介面回報。
+
+朗讀測試介面：`window.ZiziNative.voiceTest(callback)`。橋接發出
+`{type:"voiceTest", cbId}`，原生以粵語測試句「你好，呢個係朗讀測試。」
+播放一次（經 pickVoice 選聲），經
+`window.__ziziVoiceTestResult(cbId, status)` 回呼，status 形狀：
+`{result: "ok"|"nostart"|"toofast"|"novoice"|"cancelled",
+ms: 總毫秒（ok／nostart／toofast 時有）, voice: 實際所用聲音語言
+（ok／toofast 時有）}`。完全無後備鏈可用聲音時即時回 `novoice` 並
+同時觸發 ZiziVoiceMissing；橋接 7 秒未收到回呼時以
+`{result:"timeout"}` 回呼 callback，不會懸空。
+
+checkVoices 擴充：status 新增 `voices` 欄位，為裝置可用中文聲音
+清單 `[{lang, name, quality}]`（quality 為 `"enhanced"` 或
+`"default"`），供家長頁逐項列出；其餘欄位與 v192 相同。
+
+WebContent 進程終止：Coordinator 實作
+`webViewWebContentProcessDidTerminate`，記錄（NSLog）並重新載入
+起始頁，避免進程被系統終止後留下白屏。
+
 ## 解鎖狀態的唯一真相
 StoreKit 交易由原生端驗證（StoreKit 2 VerificationResult.verified、
 productID 相符、非消耗型、未撤銷）後才算解鎖；網頁層只讀 localStorage

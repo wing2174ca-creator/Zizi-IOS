@@ -34,11 +34,18 @@ struct WebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, AVSpeechSynthesizerDelegate {
         let store: StoreKitManager
         weak var webView: WKWebView?
         private let synthesizer = AVSpeechSynthesizer()
-        init(store: StoreKitManager) { self.store = store }
+        init(store: StoreKitManager) {
+            self.store = store
+            super.init()
+            // delegate 為弱引用：synthesizer 由本 Coordinator 持有（屬性），
+            // Coordinator 又由 WKUserContentController 與 Representable context
+            // 持有，生命週期覆蓋整個 WebView 存續期，朗讀期間不會被釋放。
+            synthesizer.delegate = self
+        }
 
         // MARK: 原生 -> 網頁：寫入已解鎖狀態（約定見 README-橋接約定.md）
         func pushUnlockState(_ unlocked: Bool) {
@@ -59,6 +66,7 @@ struct WebView: UIViewRepresentable {
             case "speak": speak(text: body["text"] as? String ?? "", lang: body["lang"] as? String ?? "")
             case "speakStop": synthesizer.stopSpeaking(at: .immediate)
             case "checkVoices": handleCheckVoices(cbId: body["cbId"] as? Int ?? 0)
+            case "voiceTest": handleVoiceTest(cbId: body["cbId"] as? Int ?? 0)
             default: break
             }
         }
@@ -80,14 +88,17 @@ struct WebView: UIViewRepresentable {
         /// 顯示缺聲提示；提示每 session 最多一次的節流由網頁／橋接層負責。
         private func speak(text: String, lang: String) {
             guard !text.isEmpty else { return }
+            ensureAudioSession()
             let utterance = AVSpeechUtterance(string: text)
             let req = lang.trimmingCharacters(in: .whitespaces).lowercased()
             if req.isEmpty {
+                beginTracking(isChinese: false, lang: lang, testCbId: nil)
                 synthesizer.speak(utterance)
                 return
             }
             if let voice = pickVoice(for: req) {
                 utterance.voice = voice
+                beginTracking(isChinese: isChineseLang(req), lang: lang, testCbId: nil)
                 synthesizer.speak(utterance)
                 return
             }
@@ -95,6 +106,126 @@ struct WebView: UIViewRepresentable {
                 notifyVoiceMissing(lang: lang)
                 return
             }
+            beginTracking(isChinese: false, lang: lang, testCbId: nil)
+            synthesizer.speak(utterance)
+        }
+
+        // MARK: v193 音訊工作階段（Claude 機制①：靜音開關）
+        /// 外殼以往從未設定 AVAudioSession，預設類別（ambient／soloAmbient）
+        /// 會被 iPhone 側邊靜音開關靜音——真人錄音經網頁 <audio> 播放不受
+        /// 影響，系統朗讀卻無聲，與 Mona 的症狀完全吻合。首次朗讀前設定
+        /// .playback／.spokenAudio 並啟用，令原生朗讀不受靜音開關影響。
+        private var audioSessionReady = false
+        private func ensureAudioSession() {
+            guard !audioSessionReady else { return }
+            audioSessionReady = true
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            try? session.setActive(true)
+        }
+
+        // MARK: v193 靜默失敗偵測（AVSpeechSynthesizerDelegate）
+        /// 追蹤最近一次朗讀：didStart 未在約 2 秒內出現，或 didFinish 在
+        /// didStart 後 150ms 內到達，視為靜默失敗。一般朗讀若要求中文，
+        /// 呼叫既有 ZiziVoiceMissing 掛鉤（節流在網頁／橋接層，不雙重彈出）；
+        /// 朗讀測試則經 __ziziVoiceTestResult 回報結果予家長頁。
+        private var trkStart: Date?
+        private var trkSpeechStart: Date?
+        private var trkDidStart = false
+        private var trkFinished = false
+        private var trkIsChinese = false
+        private var trkLang = ""
+        private var trkVoiceLang: String?
+        private var trkTestCbId: Int?
+        private var trkWatchdog: DispatchWorkItem?
+
+        private func beginTracking(isChinese: Bool, lang: String, testCbId: Int?) {
+            trkWatchdog?.cancel()
+            trkStart = Date()
+            trkSpeechStart = nil
+            trkDidStart = false
+            trkFinished = false
+            trkIsChinese = isChinese
+            trkLang = lang
+            trkTestCbId = testCbId
+            let wd = DispatchWorkItem { [weak self] in
+                guard let self, !self.trkFinished, !self.trkDidStart else { return }
+                self.finishSilentFailure(kind: "nostart")
+            }
+            trkWatchdog = wd
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: wd)
+        }
+
+        private func finishSilentFailure(kind: String) {
+            if trkFinished { return }
+            trkFinished = true
+            trkWatchdog?.cancel()
+            let ms = trkStart.map { Int(Date().timeIntervalSince($0) * 1000) } ?? 0
+            if let cbId = trkTestCbId {
+                trkTestCbId = nil
+                sendVoiceTestResult(cbId: cbId, status: [
+                    "result": kind, "ms": ms, "voice": trkVoiceLang ?? NSNull()
+                ])
+            }
+            if trkIsChinese { notifyVoiceMissing(lang: trkLang) }
+        }
+
+        func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+            trkDidStart = true
+            trkSpeechStart = Date()
+        }
+
+        func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+            if trkFinished { return }
+            let base = trkSpeechStart ?? trkStart ?? Date()
+            let dur = Date().timeIntervalSince(base)
+            let total = trkStart.map { Int(Date().timeIntervalSince($0) * 1000) } ?? 0
+            if !trkDidStart || dur < 0.15 {
+                // 未曾開始便結束，或開始後極快結束：疑似靜默失敗
+                finishSilentFailure(kind: trkDidStart ? "toofast" : "nostart")
+                return
+            }
+            trkFinished = true
+            trkWatchdog?.cancel()
+            if let cbId = trkTestCbId {
+                trkTestCbId = nil
+                sendVoiceTestResult(cbId: cbId, status: [
+                    "result": "ok", "ms": total, "voice": trkVoiceLang ?? NSNull()
+                ])
+            }
+        }
+
+        func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+            if trkFinished { return }
+            trkFinished = true
+            trkWatchdog?.cancel()
+            if let cbId = trkTestCbId {
+                trkTestCbId = nil
+                sendVoiceTestResult(cbId: cbId, status: ["result": "cancelled"])
+            }
+        }
+
+        private func sendVoiceTestResult(cbId: Int, status: [String: Any]) {
+            guard let data = try? JSONSerialization.data(withJSONObject: status),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            let js = "window.__ziziVoiceTestResult && window.__ziziVoiceTestResult(\(cbId), \(json));"
+            webView?.evaluateJavaScript(js)
+        }
+
+        /// 家長頁「朗讀測試」：以粵語測試句播放一次，結果經 delegate 追蹤
+        /// 回報（ok／nostart／toofast）；完全無粵語後備鏈可用聲音時即時
+        /// 回報 novoice。測試句同時令家長可親耳判讀。
+        private func handleVoiceTest(cbId: Int) {
+            ensureAudioSession()
+            guard let voice = pickVoice(for: "zh-hk") else {
+                sendVoiceTestResult(cbId: cbId, status: ["result": "novoice"])
+                notifyVoiceMissing(lang: "zh-HK")
+                return
+            }
+            let utterance = AVSpeechUtterance(string: "你好，呢個係朗讀測試。")
+            utterance.voice = voice
+            trkVoiceLang = voice.language
+            beginTracking(isChinese: true, lang: "zh-HK", testCbId: cbId)
             synthesizer.speak(utterance)
         }
 
@@ -123,10 +254,14 @@ struct WebView: UIViewRepresentable {
                 if let v = AVSpeechSynthesisVoice(language: c) { return v }
             }
             let voices = AVSpeechSynthesisVoice.speechVoices()
+            // v193：同系聲音池內以 quality .enhanced 優先（Claude 建議：
+            // speechVoices() 順序不保證品質）。
             if isChineseLang(req) {
-                if let v = voices.first(where: { isChineseLang($0.language.lowercased()) }) { return v }
+                let pool = voices.filter { isChineseLang($0.language.lowercased()) }
+                if let v = pool.first(where: { $0.quality == .enhanced }) ?? pool.first { return v }
             } else if req.hasPrefix("en") {
-                if let v = voices.first(where: { $0.language.lowercased().hasPrefix("en") }) { return v }
+                let pool = voices.filter { $0.language.lowercased().hasPrefix("en") }
+                if let v = pool.first(where: { $0.quality == .enhanced }) ?? pool.first { return v }
             }
             return nil
         }
@@ -150,6 +285,14 @@ struct WebView: UIViewRepresentable {
             let hasChinese = AVSpeechSynthesisVoice.speechVoices().contains {
                 isChineseLang($0.language.lowercased())
             }
+            // v193：附裝置可用中文聲音清單（語言／名稱／品質），供家長頁
+            // 「朗讀聲音檢查」逐項列出，測試員截圖即可判讀。
+            let zhVoices: [[String: Any]] = AVSpeechSynthesisVoice.speechVoices()
+                .filter { isChineseLang($0.language.lowercased()) }
+                .map { v -> [String: Any] in
+                    ["lang": v.language, "name": v.name,
+                     "quality": v.quality == .enhanced ? "enhanced" : "default"]
+                }
             let status: [String: Any] = [
                 "hasChinese": hasChinese,
                 "chosenFor": [
@@ -157,12 +300,26 @@ struct WebView: UIViewRepresentable {
                     "zh-TW": chosenVal("zh-TW"),
                     "zh-CN": chosenVal("zh-CN"),
                     "en": chosenVal("en")
-                ]
+                ],
+                "voices": zhVoices
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: status),
                   let json = String(data: data, encoding: .utf8) else { return }
             let js = "window.__ziziVoiceCheckResult && window.__ziziVoiceCheckResult(\(cbId), \(json));"
             webView?.evaluateJavaScript(js)
+        }
+
+        // MARK: v193 WebContent 進程終止後重載（Claude 機制④對策）
+        /// 記憶體壓力下 WebContent 進程被系統終止會留下一片白屏（連固定
+        /// 元素亦消失）；記錄並重新載入起始頁，避免用家以為程式損壞。
+        /// 現行外殼設定現況（查證 2026-12-20）：scrollView
+        /// .contentInsetAdjustmentBehavior = .never（makeUIView 明設）；
+        /// webView.backgroundColor 未明設（系統預設）；WebView 直接作
+        /// SwiftUI 橋接視圖，無額外改尺寸容器。無證據顯示該等設定與現行
+        /// 症狀有關，故不改動。
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            NSLog("[ZiziStory] WebContent process terminated; reloading start page")
+            webView.load(URLRequest(url: AppConfig.startURL))
         }
 
         // MARK: 外部連結：非 ziziapp scheme 一律交系統（Safari）開啟，頁面不離開 App 內容
