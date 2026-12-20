@@ -8,7 +8,17 @@
      付費牆模組應監聽此事件／讀該鍵，不要自行查 StoreKit。
    - 列印：window.ZiziNativePrint() 通知原生開 UIPrintInteractionController
      列印目前 WKWebView 視圖；網頁版 window.print() 路徑不變。
-   - 外部連結：原生在 decidePolicyFor 攔截非 ziziapp:// 連結，交系統開啟。 */
+   - 外部連結：原生在 decidePolicyFor 攔截非 ziziapp:// 連結，交系統開啟。
+   - v192 聲音：原生 speak 按後備鏈選聲（粵語 zh-HK＞zh-TW＞zh-CN；國語
+     zh-TW＞zh-CN＞zh-HK；再任何 zh 開頭聲音）；要求中文而裝置完全沒有中文
+     聲音時，原生不硬讀，改呼叫 window.ZiziVoiceMissing(lang)。本檔只在
+     網頁層未自訂此掛鉤時安裝預設提示（每 session 最多顯示一次，可關閉，
+     不全屏、不阻擋操作）；網頁層自訂者以網頁層為準。
+   - v192 聲音狀態查詢：window.ZiziNative.checkVoices(callback)，原生經
+     window.__ziziVoiceCheckResult(cbId, status) 回呼；status 形狀：
+     {hasChinese: bool, chosenFor: {"zh-HK": 語言代碼或 null, "zh-TW": ...,
+     "zh-CN": ..., "en": ...}}。最近一次結果同時寫入 window.ZiziVoiceStatus。
+     橋接載入時會自動查詢一次，家長頁可直接讀 ZiziVoiceStatus。 */
 (function () {
   "use strict";
   var cfg = window.ZIZI_IOS_CONFIG || {};
@@ -16,6 +26,68 @@
   function post(msg) {
     try { window.webkit.messageHandlers.ziziBridge.postMessage(msg); } catch (e) {}
   }
+
+  /* ---------- v192 缺聲提示（預設實作；網頁層已自訂則不覆蓋） ---------- */
+  if (!window.ZiziVoiceMissing) {
+    window.ZiziVoiceMissing = function (lang) {
+      var shown = false;
+      try {
+        shown = !!sessionStorage.getItem("v192vm");
+        if (!shown) {
+          sessionStorage.setItem("v192vm", "1");
+          /* 與網頁層既有無聲橫額共用節流鍵，避免同一 session 重複彈出 */
+          sessionStorage.setItem("v272vb", "1");
+          sessionStorage.setItem("v265vb", "1");
+        }
+      } catch (e) {
+        shown = !!window.__v192vmShown; window.__v192vmShown = true;
+      }
+      if (shown) return;
+      try {
+        if (document.getElementById("v192vb") || document.getElementById("v265vb")) return;
+        if (!document.getElementById("v192vbsty")) {
+          var st = document.createElement("style");
+          st.id = "v192vbsty";
+          st.textContent = "#v192vb{position:fixed;top:0;left:0;right:0;z-index:9961;background:#fff3cd;color:#664d03;border-bottom:2px solid #ffca2c;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;font-size:15px;line-height:1.45;display:flex;gap:10px;align-items:flex-start;box-shadow:0 2px 8px rgba(0,0,0,.18)}#v192vb .vb-t{flex:1}#v192vb button{flex:none;margin:0}";
+          document.head.appendChild(st);
+        }
+        var d = document.createElement("div");
+        d.id = "v192vb";
+        d.innerHTML = '<div class="vb-t">🔇 此裝置尚未下載中文朗讀聲音，粵語／國語朗讀會無聲。請到「設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文」下載粵語或國語聲音（免費，只需一次）。<br><span style="font-size:13px;opacity:.85">No Chinese read-aloud voice is downloaded on this device yet. Go to Settings → Accessibility → Spoken Content → Voices → Chinese and download a Cantonese or Mandarin voice (free, one time only).</span></div>';
+        var btn = document.createElement("button");
+        btn.className = "btn l";
+        btn.setAttribute("aria-label", "close");
+        btn.textContent = "✕";
+        btn.onclick = function () { try { d.remove(); } catch (e) {} };
+        d.appendChild(btn);
+        document.body.appendChild(d);
+      } catch (e) {}
+    };
+  }
+
+  /* ---------- v192 聲音狀態查詢 ---------- */
+  var vcCbs = {}, vcSeq = 0;
+  window.__ziziVoiceCheckResult = function (cbId, status) {
+    try { window.ZiziVoiceStatus = status; } catch (e) {}
+    var cb = vcCbs[cbId];
+    if (cb) {
+      delete vcCbs[cbId];
+      try { cb(status); } catch (e) {}
+    }
+  };
+  function checkVoices(cb) {
+    var id = ++vcSeq;
+    window.ZiziNative._lastVoiceCheckId = id;
+    if (typeof cb === "function") {
+      vcCbs[id] = cb;
+      setTimeout(function () {
+        var c = vcCbs[id];
+        if (c) { delete vcCbs[id]; try { c(window.ZiziVoiceStatus || null); } catch (e) {} }
+      }, 3000);
+    }
+    post({ type: "checkVoices", cbId: id });
+  }
+
   window.ZiziNative = {
     isIOSApp: true,
     isUnlocked: function () { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } },
@@ -23,7 +95,8 @@
     requestRestore: function () { post({ type: "restore" }); },
     printPage: function () { post({ type: "print" }); },
     speak: function (text, lang) { post({ type: "speak", text: String(text || ""), lang: String(lang || "") }); },
-    stopSpeak: function () { post({ type: "speakStop" }); }
+    stopSpeak: function () { post({ type: "speakStop" }); },
+    checkVoices: checkVoices
   };
   window.ZiziNativePrint = window.ZiziNative.printPage;
   window.ZiziNativeReceive = function (msg) {
@@ -35,4 +108,6 @@
     if (msg.type === "nativeReady") { post({ type: "queryUnlockState" }); }
   };
   post({ type: "webReady" });
+  /* 載入即查一次聲音狀態，寫入 window.ZiziVoiceStatus 供家長頁讀取 */
+  try { checkVoices(function () {}); } catch (e) {}
 })();
