@@ -12,8 +12,12 @@
 #   DIST_P12_BASE64   發佈憑證 .p12 的 base64（團隊共用同一張發佈憑證）
 #   DIST_P12_PASSWORD .p12 密碼
 #   KEYCHAIN_PASSWORD 臨時鑰匙圈密碼（任意字串）
-# 描述檔不是秘密（每份上架應用程式都內含），直接放在倉庫根目錄：
+# 描述檔不是秘密（每份上架應用程式都內含），但原檔是二進制、不能經
+# 文字推送，故比照圖示以 base64 分段檔存放在 Deaths999/tools/profile/，
+# 建置前由 restore_profile.py 還原到倉庫根目錄：
 #   Deaths999_AppStore.mobileprovision（對應 ca.deaths999.app）
+# （.github/workflows 內的現行流程檔另經 restore_icon.py 順帶還原描述檔，
+# 與本稿的獨立還原步驟效果相同；兩者均冪等，以 SHA-256 核對為準。）
 name: iOS sign and upload to TestFlight (Deaths999)
 on:
   workflow_dispatch:
@@ -35,6 +39,8 @@ jobs:
           python-version: "3.12"
       - name: Restore the app icon PNG from its base64 bundle
         run: python3 Deaths999/tools/restore_icon.py
+      - name: Restore the provisioning profile from its base64 bundle
+        run: python3 Deaths999/tools/restore_profile.py
       - name: Verify Xcode 26 or later
         run: |
           xcodebuild -version

@@ -16,15 +16,22 @@ hidden_files/ios-signing-runbook.md）。
 - 圖示：`Assets.xcassets/AppIcon.appiconset/` 內只有 base64 分段檔與
   `icon-1024.json` 清單（二進制 PNG 不能經文字推送），建置前由
   `Deaths999/tools/restore_icon.py` 還原並核對 SHA-256。
+- 描述檔：`Deaths999_AppStore.mobileprovision`（App Store 類型、
+  對應 `ca.deaths999.app`、名稱 `Deaths999 AppStore`、到期
+  2027-12-19）原檔同為二進制，以 base64 分段檔存放於
+  `Deaths999/tools/profile/`（`profile.json` 清單＋`profile.b64.NN`），
+  建置前由 `Deaths999/tools/restore_profile.py` 還原至倉庫根目錄並
+  核對 SHA-256；流程的圖示還原步驟亦會順帶執行此還原。
 - 方向：iPhone 只支援橫向（LandscapeLeft／Right）；iPad 四方向
   （上載驗證 90474 的既定做法）。
 
-## 待辦（建置前）
+## 建置前置（已齊備，2026-12-20）
 
-1. 描述檔 `Deaths999_AppStore.mobileprovision`（App Store 類型，
-   對應 `ca.deaths999.app`，名稱須為 `Deaths999 AppStore`）須由 Wing
-   在開發者網站建立並下載，再放到倉庫根目錄（非秘密檔案）。
-2. 流程檔 `Deaths999/ios-testflight-deaths999.yml` 須經 GitHub 網頁
-   介面放入 `.github/workflows/ios-testflight-deaths999.yml`
-   （流程檔不能經連接器推送）。
-3. 兩項齊備後，在 Actions 頁手動觸發流程，建置號由 1 起遞增。
+1. 描述檔已由 Wing 建立並下載（名稱 `Deaths999 AppStore`、對應
+   `ca.deaths999.app`、App Store 類型、到期 2027-12-19），以 base64
+   分段檔入庫（見上），建置時自動還原至倉庫根目錄。
+2. 流程檔已於 2026-12-20 經 GitHub 網頁介面放入
+   `.github/workflows/ios-testflight-deaths999.yml`（流程檔不能經
+   連接器推送；其步驟與本目錄原稿一致，描述檔還原經圖示還原步驟
+   順帶完成）。
+3. 兩項齊備：在 Actions 頁手動觸發流程，建置號由 1 起遞增。
