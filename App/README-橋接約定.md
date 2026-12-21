@@ -50,6 +50,28 @@ ZiziVoiceStatus 或 null，呼叫方應退回網頁層 getVoices() 檢查。
 後備鏈選聲補充：以 `speechVoices()` 掃描同系聲音池時，`quality` 為
 `.enhanced` 者優先；其餘選聲次序與 v192 相同（語言政策不變）。
 
+## v201 選聲重寫與雙語朗讀測試（取代 v192 跨族後備鏈）
+
+選聲根因（太太 iPhone 真機定案）：舊 `pickVoice` 逐級依賴
+`AVSpeechSynthesisVoice(language:)`（Apple 已知缺陷 FB9225882，可回傳
+錯誤聲音）且從不核對回傳聲音的語言；全數落空時又把全部中文聲音混池
+取首位（該裝置清單首位為 yue-HK Sinji），令 zh-TW 請求恆落粵語。
+v201 改為純函數 `selectVoice`：只用 `speechVoices()` 列舉結果，逐把
+聲音以正規化標籤（小寫、底線轉連字號）配對——精確語言（yue-HK 與
+zh-HK 同碼）→ 同族其他地區（國語族固定 zh-TW → zh-CN、帶 -cn／hans
+提示時 zh-CN 先行；同碼內 `.enhanced` 優先）。粵語族（yue／zh-HK）
+與國語族（zh-TW／zh-CN／cmn）嚴格分開、絕不互借；族內無聲回傳 nil，
+`speak` 隨即觸發 `ZiziVoiceMissing`，不靜默改用另一族。每次選聲以
+NSLog `[ZiziVoice] pick req=… -> …` 記錄請求與最終聲音 identifier。
+`checkVoices` 的 `chosenFor` 改按此分族選聲回報。
+
+朗讀測試介面（v201）：`window.ZiziNative.voiceTest(callback, lang)`。
+橋接發出 `{type:"voiceTest", cbId, lang}`；網頁層一次測試先後傳
+`"zh-HK"`（粵語範例句「你好，呢個係朗讀測試。」）與 `"zh-TW"`（國語
+書面範例句「你好，这是朗读测试。」）各一次，原生按 lang 分族選聲，
+回呼形狀與 v193 相同（status.voice 為該次實際所用聲音語言）。lang
+缺省時原生按粵語處理（舊呼叫端兼容）。
+
 靜默失敗偵測：Coordinator 以 `AVSpeechSynthesizerDelegate` 追蹤每次
 朗讀——`didStart` 未在約 2 秒內出現，或 `didFinish` 在開始後 150ms
 內到達，視為靜默失敗；一般朗讀若要求中文，呼叫既有

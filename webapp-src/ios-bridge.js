@@ -25,7 +25,11 @@
      播放一次，經 window.__ziziVoiceTestResult(cbId, status) 回呼；status
      形狀：{result: "ok"|"nostart"|"toofast"|"novoice"|"cancelled",
      ms: 毫秒（如有）, voice: 實際所用聲音語言（如有）}。原生 7 秒未回應時
-     橋接以 {result:"timeout"} 回呼，不會懸空。 */
+     橋接以 {result:"timeout"} 回呼，不會懸空。
+   - v201 朗讀測試改為按語言：window.ZiziNative.voiceTest(callback, lang)，
+     橋接發出 {type:"voiceTest", cbId, lang}；網頁層一次測試先後以
+     "zh-HK"（粵語）與 "zh-TW"（國語）各呼叫一次，原生按 lang 分族選聲
+     並用對應範例句。lang 缺省時原生按粵語處理（舊呼叫端兼容）。 */
 (function () {
   "use strict";
   var cfg = window.ZIZI_IOS_CONFIG || {};
@@ -104,7 +108,7 @@
       try { cb(status); } catch (e) {}
     }
   };
-  function voiceTest(cb) {
+  function voiceTest(cb, lang) {
     var id = ++vtSeq;
     window.ZiziNative._lastVoiceTestId = id;
     if (typeof cb === "function") {
@@ -114,7 +118,7 @@
         if (c) { delete vtCbs[id]; try { c({ result: "timeout" }); } catch (e) {} }
       }, 7000);
     }
-    post({ type: "voiceTest", cbId: id });
+    post({ type: "voiceTest", cbId: id, lang: String(lang || "zh-HK") });
   }
 
   window.ZiziNative = {

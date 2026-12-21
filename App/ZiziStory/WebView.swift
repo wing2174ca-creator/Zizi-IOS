@@ -66,7 +66,7 @@ struct WebView: UIViewRepresentable {
             case "speak": speak(text: body["text"] as? String ?? "", lang: body["lang"] as? String ?? "")
             case "speakStop": synthesizer.stopSpeaking(at: .immediate)
             case "checkVoices": handleCheckVoices(cbId: body["cbId"] as? Int ?? 0)
-            case "voiceTest": handleVoiceTest(cbId: body["cbId"] as? Int ?? 0)
+            case "voiceTest": handleVoiceTest(cbId: body["cbId"] as? Int ?? 0, lang: body["lang"] as? String ?? "")
             default: break
             }
         }
@@ -80,12 +80,10 @@ struct WebView: UIViewRepresentable {
 
         /// 原生朗讀後備：網頁層 speechSynthesis 在 WKWebView 可用時優先；
         /// 若真機驗證發現粵語／國語聲音不可用，網頁層改呼叫此橋接。
-        /// v192 後備鏈（Wing 2026-12-20 批准：程式不可靜默失敗）：選聲次序為
-        /// 精確語言 → 後備鏈（廣東話 zh-HK＞zh-TW＞zh-CN；國語 zh-TW＞zh-CN＞zh-HK）
-        /// → 任何 zh 開頭的可用聲音；英文為 en 精確＞任何 en＞系統預設。
-        /// 要求中文而裝置連一個中文聲音都沒有時，不用英文預設聲音硬讀
-        /// （讀中文等於無聲兼誤導），改呼叫網頁層 window.ZiziVoiceMissing(lang)
-        /// 顯示缺聲提示；提示每 session 最多一次的節流由網頁／橋接層負責。
+        /// v201 選聲（見 pickVoice）：按每次請求的語言分族選聲，粵語族與國語族
+        /// 嚴格分開、絕不互相借聲；族內無聲時不用另一族聲音硬讀，改呼叫網頁層
+        /// window.ZiziVoiceMissing(lang) 顯示缺聲提示（節流由網頁／橋接層負責）。
+        /// （v192 的跨族後備鏈 zh-HK＞zh-TW＞zh-CN 等已由 v201 取代。）
         private func speak(text: String, lang: String) {
             guard !text.isEmpty else { return }
             ensureAudioSession()
@@ -212,20 +210,26 @@ struct WebView: UIViewRepresentable {
             webView?.evaluateJavaScript(js)
         }
 
-        /// 家長頁「朗讀測試」：以粵語測試句播放一次，結果經 delegate 追蹤
-        /// 回報（ok／nostart／toofast）；完全無粵語後備鏈可用聲音時即時
-        /// 回報 novoice。測試句同時令家長可親耳判讀。
-        private func handleVoiceTest(cbId: Int) {
+        /// 家長頁「朗讀測試」（v201 改為按請求語言）：網頁層一次測試會先後以
+        /// 粵語（lang=zh-HK）與國語（lang=zh-TW）各請求一次，本函數按 payload
+        /// 的 lang 選聲並用對應範例句（粵語口語句／國語書面句），不再寫死粵語
+        /// （v193 版本恆以 zh-HK 粵語句測試，國語一邊從未被測到）。結果經
+        /// delegate 追蹤回報（ok／nostart／toofast，連實際所用聲音）；選不到
+        /// 該語言族聲音時即時回報 novoice 並觸發缺聲掛鉤。
+        private func handleVoiceTest(cbId: Int, lang: String) {
             ensureAudioSession()
-            guard let voice = pickVoice(for: "zh-hk") else {
+            let req = lang.trimmingCharacters(in: .whitespaces).lowercased()
+            let isMandarin = voiceFamily(of: req) == "cmn"
+            let effLang = req.isEmpty ? "zh-HK" : lang
+            guard let voice = pickVoice(for: isMandarin ? "zh-tw" : "zh-hk") else {
                 sendVoiceTestResult(cbId: cbId, status: ["result": "novoice"])
-                notifyVoiceMissing(lang: "zh-HK")
+                notifyVoiceMissing(lang: effLang)
                 return
             }
-            let utterance = AVSpeechUtterance(string: "你好，呢個係朗讀測試。")
+            let utterance = AVSpeechUtterance(string: isMandarin ? "你好，这是朗读测试。" : "你好，呢個係朗讀測試。")
             utterance.voice = voice
             trkVoiceLang = voice.language
-            beginTracking(isChinese: true, lang: "zh-HK", testCbId: cbId)
+            beginTracking(isChinese: true, lang: effLang, testCbId: cbId)
             synthesizer.speak(utterance)
         }
 
@@ -233,37 +237,101 @@ struct WebView: UIViewRepresentable {
             return req.hasPrefix("zh") || req.hasPrefix("yue") || req.hasPrefix("cmn")
         }
 
-        /// 逐級選聲：精確語言 → 後備鏈 → 任何同系（zh／en）開頭的可用聲音。
-        /// 全程大小寫不敏感；選到聲音才回傳，否則回傳 nil。
-        private func pickVoice(for req: String) -> AVSpeechSynthesisVoice? {
-            var candidates: [String] = [req]
-            if req.hasPrefix("zh-hk") || req.hasPrefix("yue") {
-                candidates += ["zh-HK", "zh-TW", "zh-CN"]
-            } else if req.hasPrefix("zh-tw") {
-                candidates += ["zh-TW", "zh-CN", "zh-HK"]
-            } else if req.hasPrefix("zh-cn") || req.hasPrefix("zh-hans") {
-                candidates += ["zh-CN", "zh-TW", "zh-HK"]
-            } else if req.hasPrefix("zh") || req.hasPrefix("cmn") {
-                candidates += ["zh-TW", "zh-CN", "zh-HK"]
+        // MARK: v201 選聲（根因修復：不依賴 AVSpeechSynthesisVoice(language:)）
+        /// 根因（2026-12-21 太太 iPhone 真機定案）：裝置同時有粵語 Sinji
+        /// （yue-HK）與國語 Meijia（zh-TW）／Tingting（zh-CN），但國語請求恆出
+        /// 粵語。舊 pickVoice 有兩個結構缺陷：
+        /// (1) 逐級查找全靠 AVSpeechSynthesisVoice(language:) 便利初始化器，
+        ///     而此 API 有 Apple 已知缺陷（開發者論壇 FB9225882：許多情況下
+        ///     回傳錯誤聲音；Mozilla／Chromium 均因此繞用它）——它回傳甚麼，
+        ///     舊程式照單全收，從未核對回傳聲音的語言是否符合請求；
+        /// (2) 查找全數落空時的兜底把全部中文聲音混成一池取第一個（或首個
+        ///     .enhanced），speechVoices() 順序在該裝置以 yue-HK Sinji 為首，
+        ///     於是任何中文請求最終都可落到粵語——跨語借聲。
+        /// 兩條路徑都令 zh-TW 請求以 yue-HK 結案，與真機症狀完全吻合（粵語
+        /// 請求則「剛好正確」，故表面正常）。
+        /// v201 改法：選聲邏輯抽成純函數 selectVoice，只信任 speechVoices()
+        /// 列舉結果，逐把聲音以正規化標籤（小寫、底線轉連字號）自行配對：
+        /// 先精確語言（yue-HK 與 zh-HK 視為同碼），再同族其他地區（國語族
+        /// 固定次序 zh-TW → zh-CN，不依賴清單順序）；同碼內 .enhanced 優先。
+        /// 粵語族（yue／zh-HK）與國語族（zh-TW／zh-CN／cmn）嚴格分開，族內
+        /// 無聲回傳 nil（呼叫端觸發缺聲掛鉤），絕不跨族。英文維持精確＞同系。
+        /// 每次選聲以 NSLog 記錄原始請求、配對結果與聲音 identifier，供
+        /// 建置 15 真機以診斷紀錄定案。
+        struct VoiceSnapshot {
+            let language: String
+            let identifier: String
+            let isEnhanced: Bool
+        }
+
+        static func normalizedLang(_ s: String) -> String {
+            return s.lowercased().replacingOccurrences(of: "_", with: "-")
+        }
+
+        static func voiceFamily(of normalized: String) -> String {
+            if normalized.hasPrefix("yue") || normalized.hasPrefix("zh-hk") { return "yue" }
+            if normalized.hasPrefix("zh") || normalized.hasPrefix("cmn") { return "cmn" }
+            if normalized.hasPrefix("en") { return "en" }
+            return "other"
+        }
+
+        private func voiceFamily(of req: String) -> String {
+            return Coordinator.voiceFamily(of: Coordinator.normalizedLang(req))
+        }
+
+        /// 純邏輯選聲（可獨立測試）：在 voices 中按請求語言選一，不合族不選。
+        static func selectVoice(reqRaw: String, voices: [VoiceSnapshot]) -> VoiceSnapshot? {
+            let req = normalizedLang(reqRaw.trimmingCharacters(in: .whitespaces))
+            if req.isEmpty { return nil }
+            let fam = voiceFamily(of: req)
+            if fam == "other" { return nil }
+            func codeOf(_ v: VoiceSnapshot) -> String { normalizedLang(v.language) }
+            func sameCode(_ a: String, _ b: String) -> Bool {
+                if a == b { return true }
+                // 粵語在 iOS 上以 yue-HK 標示、請求多用 zh-HK：視為同碼
+                let yueCodes: Set<String> = ["yue-hk", "zh-hk"]
+                return yueCodes.contains(a) && yueCodes.contains(b)
             }
-            var seen = Set<String>()
-            for c in candidates {
-                let key = c.lowercased()
-                if seen.contains(key) { continue }
-                seen.insert(key)
-                if let v = AVSpeechSynthesisVoice(language: c) { return v }
+            func pick(from pool: [VoiceSnapshot]) -> VoiceSnapshot? {
+                return pool.first(where: { $0.isEnhanced }) ?? pool.first
             }
-            let voices = AVSpeechSynthesisVoice.speechVoices()
-            // v193：同系聲音池內以 quality .enhanced 優先（Claude 建議：
-            // speechVoices() 順序不保證品質）。
-            if isChineseLang(req) {
-                let pool = voices.filter { isChineseLang($0.language.lowercased()) }
-                if let v = pool.first(where: { $0.quality == .enhanced }) ?? pool.first { return v }
-            } else if req.hasPrefix("en") {
-                let pool = voices.filter { $0.language.lowercased().hasPrefix("en") }
-                if let v = pool.first(where: { $0.quality == .enhanced }) ?? pool.first { return v }
+            // 1) 精確語言
+            let exact = voices.filter { voiceFamily(of: codeOf($0)) == fam && sameCode(codeOf($0), req) }
+            if let v = pick(from: exact) { return v }
+            // 2) 同族其他地區，次序寫死不依賴清單順序；請求帶地區／書體提示
+            // （-cn／hans 或 -tw／hant）時該地區先行，否則國語族預設 zh-TW 先行
+            let order: [String]
+            switch fam {
+            case "cmn":
+                if req.hasSuffix("-cn") || req.contains("hans") { order = ["zh-cn", "zh-tw"] }
+                else { order = ["zh-tw", "zh-cn"] }
+            case "yue": order = ["yue-hk", "zh-hk"]
+            default: order = []
+            }
+            for code in order {
+                let pool = voices.filter { voiceFamily(of: codeOf($0)) == fam && sameCode(codeOf($0), code) }
+                if let v = pick(from: pool) { return v }
+            }
+            if fam == "en" {
+                let pool = voices.filter { voiceFamily(of: codeOf($0)) == "en" }
+                if let v = pick(from: pool) { return v }
             }
             return nil
+        }
+
+        private func pickVoice(for req: String) -> AVSpeechSynthesisVoice? {
+            let all = AVSpeechSynthesisVoice.speechVoices()
+            let snaps = all.map {
+                VoiceSnapshot(language: $0.language, identifier: $0.identifier,
+                              isEnhanced: $0.quality == .enhanced)
+            }
+            guard let sel = Coordinator.selectVoice(reqRaw: req, voices: snaps),
+                  let voice = all.first(where: { $0.identifier == sel.identifier }) else {
+                NSLog("[ZiziVoice] pick req=%@ -> none", req)
+                return nil
+            }
+            NSLog("[ZiziVoice] pick req=%@ -> %@ (%@)", req, voice.language, voice.identifier)
+            return voice
         }
 
         /// 通知網頁層：要求中文朗讀但裝置沒有任何中文聲音。
