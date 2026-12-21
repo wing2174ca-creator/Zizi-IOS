@@ -1,0 +1,173 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = { };
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D10000000000000000000001 /* Deaths999App.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000001 /* Deaths999App.swift */; };
+		D10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000002 /* ContentView.swift */; };
+		D10000000000000000000003 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000003 /* WebView.swift */; };
+		D10000000000000000000004 /* WebSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000004 /* WebSchemeHandler.swift */; };
+		D10000000000000000000005 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000005 /* AppConfig.swift */; };
+		D10000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000006 /* Assets.xcassets */; };
+		D10000000000000000000007 /* deaths999-webapp in Resources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000007 /* deaths999-webapp */; };
+		D10000000000000000000008 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000008 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D20000000000000000000001 /* Deaths999App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Deaths999App.swift; sourceTree = "<group>"; };
+		D20000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		D20000000000000000000003 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
+		D20000000000000000000004 /* WebSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSchemeHandler.swift; sourceTree = "<group>"; };
+		D20000000000000000000005 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		D20000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D20000000000000000000008 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		D20000000000000000000007 /* deaths999-webapp */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ../deaths999-webapp; sourceTree = SOURCE_ROOT; };
+		D20000000000000000000009 /* Deaths999.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Deaths999.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D30000000000000000000002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D40000000000000000000001 = {isa = PBXGroup; children = (
+				D40000000000000000000002 /* Deaths999 */,
+				D20000000000000000000007 /* deaths999-webapp */,
+				D40000000000000000000003 /* Products */,
+			); sourceTree = "<group>"; };
+		D40000000000000000000002 /* Deaths999 */ = {isa = PBXGroup; children = (
+				D20000000000000000000001 /* Deaths999App.swift */,
+				D20000000000000000000002 /* ContentView.swift */,
+				D20000000000000000000003 /* WebView.swift */,
+				D20000000000000000000004 /* WebSchemeHandler.swift */,
+				D20000000000000000000005 /* AppConfig.swift */,
+				D20000000000000000000006 /* Assets.xcassets */,
+				D20000000000000000000008 /* PrivacyInfo.xcprivacy */,
+			); path = Deaths999; sourceTree = "<group>"; };
+		D40000000000000000000003 /* Products */ = {isa = PBXGroup; children = (
+				D20000000000000000000009 /* Deaths999.app */,
+			); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D50000000000000000000001 /* Deaths999 */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D60000000000000000000002 /* Build configuration list for PBXNativeTarget "Deaths999" */;
+			buildPhases = (
+				D30000000000000000000001 /* Sources */,
+				D30000000000000000000002 /* Frameworks */,
+				D30000000000000000000003 /* Resources */,
+			);
+			buildRules = ( );
+			dependencies = ( );
+			name = Deaths999;
+			productName = Deaths999;
+			productReference = D20000000000000000000009 /* Deaths999.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D70000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1500; LastUpgradeCheck = 1500; TargetAttributes = {D50000000000000000000001 = {CreatedOnToolsVersion = 15.0;};};};
+			buildConfigurationList = D60000000000000000000001 /* Build configuration list for PBXProject "Deaths999" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			knownRegions = (en, Base, "zh-Hant");
+			mainGroup = D40000000000000000000001;
+			productRefGroup = D40000000000000000000003 /* Products */;
+			targets = (
+				D50000000000000000000001 /* Deaths999 */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D30000000000000000000003 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				D10000000000000000000006 /* Assets.xcassets in Resources */,
+				D10000000000000000000007 /* deaths999-webapp in Resources */,
+				D10000000000000000000008 /* PrivacyInfo.xcprivacy in Resources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D30000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				D10000000000000000000001 /* Deaths999App.swift in Sources */,
+				D10000000000000000000002 /* ContentView.swift in Sources */,
+				D10000000000000000000003 /* WebView.swift in Sources */,
+				D10000000000000000000004 /* WebSchemeHandler.swift in Sources */,
+				D10000000000000000000005 /* AppConfig.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		D80000000000000000000001 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SWIFT_VERSION = 5.0;
+			}; name = Debug; };
+		D80000000000000000000002 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SWIFT_VERSION = 5.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			}; name = Release; };
+		D80000000000000000000003 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "999種死法";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ca.deaths999.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			}; name = Debug; };
+		D80000000000000000000004 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "999種死法";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ca.deaths999.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			}; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D60000000000000000000001 /* Build configuration list for PBXProject "Deaths999" */ = {isa = XCConfigurationList; buildConfigurations = (
+				D80000000000000000000001 /* Debug */,
+				D80000000000000000000002 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		D60000000000000000000002 /* Build configuration list for PBXNativeTarget "Deaths999" */ = {isa = XCConfigurationList; buildConfigurations = (
+				D80000000000000000000003 /* Debug */,
+				D80000000000000000000004 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = D70000000000000000000001 /* Project object */;
+}
