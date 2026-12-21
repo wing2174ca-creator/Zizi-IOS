@@ -72,6 +72,32 @@ NSLog `[ZiziVoice] pick req=… -> …` 記錄請求與最終聲音 identifier�
 回呼形狀與 v193 相同（status.voice 為該次實際所用聲音語言）。lang
 缺省時原生按粵語處理（舊呼叫端兼容）。
 
+## v202 選聲排名與診斷回報（Claude 覆核 v201 後的改進）
+
+同碼池內排名改明確化，不再只取清單首位（`speechVoices()` 順序不
+保證穩定）：先比品質三級——`VoiceSnapshot.qualityRank`（premium=2、
+enhanced=1、default=0；取代舊 `isEnhanced` 兩級制，其漏了 iOS 16 起
+的 `.premium`）；同級再比聲音系列——一般 `com.apple.voice.*`（Meijia、
+Tingting、Sinji）優先，identifier 含 `eloquence` 或
+`speech.synthesis.voice` 者（Eddy、Flo、Grandma、Grandpa 等）排最後；
+再同分才取清單先出現者。選聲步驟另加第 3 步「同族最後後備」：既定
+次序落空後取同族任何聲音（例如只有 yue-CN 時請求 zh-HK），仍然絕
+不跨族。
+
+診斷回報改列實際聲音：`checkVoices` 的 `chosenFor` 各值改為
+`{"lang": ..., "name": ..., "id": ...}` 物件（舊版只回語言代碼），
+家長頁「朗讀聲音檢查」可直接顯示選中的是 Meijia 還是 Eddy；status
+的 `voices` 清單 `quality` 新增 `"premium"` 一級。`voiceTest` 回呼
+status 新增 `voiceName`（實際所用聲音名稱，ok／nostart／toofast 時
+有）。國語測試句改繁體「你好，這是朗讀測試。」（外殼與網頁層同批；
+v201 節所引簡體句為舊版原文）。
+
+選聲純邏輯另有獨立抽取檔 `App/VoiceSelectTest/VoiceSelect.swift`
+（連 `main.swift` 案例測試），不依賴 UIKit／AVFoundation，可在雲端
+流程以 `swiftc VoiceSelect.swift main.swift -o voicetest &&
+./voicetest` 直接驗證；該檔未加入 Xcode target（pbxproj 手寫維護），
+App 運行的是 WebView.swift 內同一邏輯，兩處必須同步修改。
+
 靜默失敗偵測：Coordinator 以 `AVSpeechSynthesizerDelegate` 追蹤每次
 朗讀——`didStart` 未在約 2 秒內出現，或 `didFinish` 在開始後 150ms
 內到達，視為靜默失敗；一般朗讀若要求中文，呼叫既有

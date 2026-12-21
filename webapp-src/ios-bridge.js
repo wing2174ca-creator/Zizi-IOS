@@ -29,7 +29,11 @@
    - v201 朗讀測試改為按語言：window.ZiziNative.voiceTest(callback, lang)，
      橋接發出 {type:"voiceTest", cbId, lang}；網頁層一次測試先後以
      "zh-HK"（粵語）與 "zh-TW"（國語）各呼叫一次，原生按 lang 分族選聲
-     並用對應範例句。lang 缺省時原生按粵語處理（舊呼叫端兼容）。 */
+     並用對應範例句。lang 缺省時原生按粵語處理（舊呼叫端兼容）。
+   - v202 診斷回報改列實際聲音：checkVoices 的 status.chosenFor 各值
+     改為 {"lang","name","id"} 物件（舊版只回語言代碼；網頁層兩種格式
+     都接受）；status.voices 的 quality 新增 "premium" 一級；
+     voiceTest 回呼 status 新增 voiceName（實際所用聲音名稱）。 */
 (function () {
   "use strict";
   var cfg = window.ZIZI_IOS_CONFIG || {};

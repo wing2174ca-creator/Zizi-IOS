@@ -134,6 +134,7 @@ struct WebView: UIViewRepresentable {
         private var trkIsChinese = false
         private var trkLang = ""
         private var trkVoiceLang: String?
+        private var trkVoiceName: String?
         private var trkTestCbId: Int?
         private var trkWatchdog: DispatchWorkItem?
 
@@ -162,7 +163,8 @@ struct WebView: UIViewRepresentable {
             if let cbId = trkTestCbId {
                 trkTestCbId = nil
                 sendVoiceTestResult(cbId: cbId, status: [
-                    "result": kind, "ms": ms, "voice": trkVoiceLang ?? NSNull()
+                    "result": kind, "ms": ms, "voice": trkVoiceLang ?? NSNull(),
+                    "voiceName": trkVoiceName ?? NSNull()
                 ])
             }
             if trkIsChinese { notifyVoiceMissing(lang: trkLang) }
@@ -188,7 +190,8 @@ struct WebView: UIViewRepresentable {
             if let cbId = trkTestCbId {
                 trkTestCbId = nil
                 sendVoiceTestResult(cbId: cbId, status: [
-                    "result": "ok", "ms": total, "voice": trkVoiceLang ?? NSNull()
+                    "result": "ok", "ms": total, "voice": trkVoiceLang ?? NSNull(),
+                    "voiceName": trkVoiceName ?? NSNull()
                 ])
             }
         }
@@ -226,9 +229,11 @@ struct WebView: UIViewRepresentable {
                 notifyVoiceMissing(lang: effLang)
                 return
             }
-            let utterance = AVSpeechUtterance(string: isMandarin ? "你好，这是朗读测试。" : "你好，呢個係朗讀測試。")
+            // v202：國語測試句改繁體（舊版為簡體；全應用程式繁體原則）
+            let utterance = AVSpeechUtterance(string: isMandarin ? "你好，這是朗讀測試。" : "你好，呢個係朗讀測試。")
             utterance.voice = voice
             trkVoiceLang = voice.language
+            trkVoiceName = voice.name
             beginTracking(isChinese: true, lang: effLang, testCbId: cbId)
             synthesizer.speak(utterance)
         }
@@ -258,10 +263,26 @@ struct WebView: UIViewRepresentable {
         /// 無聲回傳 nil（呼叫端觸發缺聲掛鉤），絕不跨族。英文維持精確＞同系。
         /// 每次選聲以 NSLog 記錄原始請求、配對結果與聲音 identifier，供
         /// 建置 15 真機以診斷紀錄定案。
+        /// v202 改進（Claude 覆核 v201 後經主代理接納的五點）：(1) 同碼池內
+        /// 改明確排名——先品質三級（premium＞enhanced＞default），其次一般
+        /// 聲音系列（com.apple.voice.*）優先於 eloquence／speech.synthesis
+        /// 系列，同分才取清單先出現者；舊版只取首個 enhanced 否則取首位，
+        /// 而 speechVoices() 順序不保證穩定，可能選到 Eddy 而非 Meijia。
+        /// (2) VoiceSnapshot 品質改三級數值 qualityRank（舊 isEnhanced 漏了
+        /// iOS 16 起的 .premium）。(3) 既定次序落空後加同族最後後備：同族
+        /// 任何聲音（例如只有 yue-CN 時請求 zh-HK），仍然絕不跨族。
+        /// (4) checkVoices 的 chosenFor 改回 {lang, name, id}，家長頁可一眼
+        /// 分辨實際選中的是 Meijia 還是 Eddy；朗讀測試結果亦附 voiceName。
+        /// (5) 國語測試句改繁體。另：voiceFamily 對 zh-Hant-HK 等帶書體碼
+        /// 會判入國語族（非 zh-hk 開頭），目前真機標籤皆為 zh-HK／yue-HK、
+        /// 不受影響，v202 只記錄此邊緣情況、不改行為。
+        /// 選聲純邏輯另有獨立抽取檔 App/VoiceSelectTest/VoiceSelect.swift
+        /// （連 main.swift 案例測試）供 swiftc 驗證；兩處邏輯必須同步修改。
         struct VoiceSnapshot {
             let language: String
             let identifier: String
-            let isEnhanced: Bool
+            /// v202 品質三級：premium=2、enhanced=1、default=0。
+            let qualityRank: Int
         }
 
         static func normalizedLang(_ s: String) -> String {
@@ -273,6 +294,16 @@ struct WebView: UIViewRepresentable {
             if normalized.hasPrefix("zh") || normalized.hasPrefix("cmn") { return "cmn" }
             if normalized.hasPrefix("en") { return "en" }
             return "other"
+        }
+
+        /// v202 聲音系列排名：一般系統聲音（com.apple.voice.*，如 Meijia、
+        /// Tingting、Sinji）優先；identifier 含 eloquence 或
+        /// speech.synthesis.voice 的系列（Eddy、Flo、Grandma、Grandpa 等，
+        /// 風格特殊）排最後。回傳值大者優先。
+        static func seriesRank(of identifier: String) -> Int {
+            let id = identifier.lowercased()
+            if id.contains("eloquence") || id.contains("speech.synthesis.voice") { return 0 }
+            return 1
         }
 
         private func voiceFamily(of req: String) -> String {
@@ -293,7 +324,18 @@ struct WebView: UIViewRepresentable {
                 return yueCodes.contains(a) && yueCodes.contains(b)
             }
             func pick(from pool: [VoiceSnapshot]) -> VoiceSnapshot? {
-                return pool.first(where: { $0.isEnhanced }) ?? pool.first
+                // v202 明確排名（不只取清單首位）：先品質三級，其次一般
+                // 系列優先於 eloquence／合成系列，同分取清單先出現者
+                // （offset 小者勝）。
+                return pool.enumerated().max { a, b in
+                    if a.element.qualityRank != b.element.qualityRank {
+                        return a.element.qualityRank < b.element.qualityRank
+                    }
+                    let sa = seriesRank(of: a.element.identifier)
+                    let sb = seriesRank(of: b.element.identifier)
+                    if sa != sb { return sa < sb }
+                    return a.offset > b.offset
+                }?.element
             }
             // 1) 精確語言
             let exact = voices.filter { voiceFamily(of: codeOf($0)) == fam && sameCode(codeOf($0), req) }
@@ -312,10 +354,11 @@ struct WebView: UIViewRepresentable {
                 let pool = voices.filter { voiceFamily(of: codeOf($0)) == fam && sameCode(codeOf($0), code) }
                 if let v = pick(from: pool) { return v }
             }
-            if fam == "en" {
-                let pool = voices.filter { voiceFamily(of: codeOf($0)) == "en" }
-                if let v = pick(from: pool) { return v }
-            }
+            // 3) v202 同族最後後備：既定次序全部落空時取同族任何聲音
+            // （例如裝置只有 yue-CN 粵語聲音、請求 zh-HK），仍然絕不跨族；
+            // 英文族原有的「同系任取」亦由此步涵蓋。
+            let famPool = voices.filter { voiceFamily(of: codeOf($0)) == fam }
+            if let v = pick(from: famPool) { return v }
             return nil
         }
 
@@ -323,7 +366,8 @@ struct WebView: UIViewRepresentable {
             let all = AVSpeechSynthesisVoice.speechVoices()
             let snaps = all.map {
                 VoiceSnapshot(language: $0.language, identifier: $0.identifier,
-                              isEnhanced: $0.quality == .enhanced)
+                              qualityRank: $0.quality == .premium ? 2
+                                           : ($0.quality == .enhanced ? 1 : 0))
             }
             guard let sel = Coordinator.selectVoice(reqRaw: req, voices: snaps),
                   let voice = all.first(where: { $0.identifier == sel.identifier }) else {
@@ -342,12 +386,15 @@ struct WebView: UIViewRepresentable {
         }
 
         /// 聲音狀態查詢（家長頁「朗讀聲音檢查」用）：回傳裝置是否有中文聲音，
-        /// 以及 zh-HK／zh-TW／zh-CN／en 各自經後備鏈實際會選到的聲音語言
-        /// （nil 表示該語言無任何可用聲音）。結果經 evaluateJavaScript 呼叫
-        /// 橋接的 window.__ziziVoiceCheckResult(cbId, status) 回傳。
+        /// 以及 zh-HK／zh-TW／zh-CN／en 各自實際會選到的聲音（v202 起回
+        /// {lang, name, id} 物件，舊版只回語言碼；nil 表示該語言無任何可用
+        /// 聲音）。結果經 evaluateJavaScript 呼叫橋接的
+        /// window.__ziziVoiceCheckResult(cbId, status) 回傳。
         private func handleCheckVoices(cbId: Int) {
             func chosenVal(_ l: String) -> Any {
-                if let c = pickVoice(for: l.lowercased()) { return c.language }
+                if let c = pickVoice(for: l.lowercased()) {
+                    return ["lang": c.language, "name": c.name, "id": c.identifier]
+                }
                 return NSNull()
             }
             let hasChinese = AVSpeechSynthesisVoice.speechVoices().contains {
@@ -359,7 +406,8 @@ struct WebView: UIViewRepresentable {
                 .filter { isChineseLang($0.language.lowercased()) }
                 .map { v -> [String: Any] in
                     ["lang": v.language, "name": v.name,
-                     "quality": v.quality == .enhanced ? "enhanced" : "default"]
+                     "quality": v.quality == .premium ? "premium"
+                                : (v.quality == .enhanced ? "enhanced" : "default")]
                 }
             let status: [String: Any] = [
                 "hasChinese": hasChinese,
