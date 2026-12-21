@@ -1,0 +1,130 @@
+# 《999種死法》iOS 簽署並上載 TestFlight
+# 放置位置：Zizi-iOS 倉庫 .github/workflows/ios-testflight-deaths999.yml
+# （流程檔不能經連接器推送，須經 GitHub 網頁介面放入上述位置。）
+# 只限手動觸發；金鑰只存於倉庫 Actions 加密設定，絕不寫入檔案或對話。
+# 方案 B：手動簽署。發佈憑證（.p12）與 App Store 描述檔由加密設定注入，
+# 每次運行在臨時鑰匙圈匯入，封存與匯出均用手動簽署，最後以 altool 上載。
+# 需要的加密設定（與 ZiziStory 共用同一倉庫的既有設定，無需重設）：
+#   ASC_KEY_ID        App Store Connect API 金鑰編號
+#   ASC_ISSUER_ID     發行者編號
+#   ASC_KEY_P8        .p8 金鑰檔的完整文字內容
+#   APPLE_TEAM_ID     開發者團隊識別碼（10 個字元，不是密碼）
+#   DIST_P12_BASE64   發佈憑證 .p12 的 base64（團隊共用同一張發佈憑證）
+#   DIST_P12_PASSWORD .p12 密碼
+#   KEYCHAIN_PASSWORD 臨時鑰匙圈密碼（任意字串）
+# 描述檔不是秘密（每份上架應用程式都內含），直接放在倉庫根目錄：
+#   Deaths999_AppStore.mobileprovision（對應 ca.deaths999.app）
+name: iOS sign and upload to TestFlight (Deaths999)
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Build number (must increase every upload)"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore the app icon PNG from its base64 bundle
+        run: python3 Deaths999/tools/restore_icon.py
+      - name: Verify Xcode 26 or later
+        run: |
+          xcodebuild -version
+          major=$(xcodebuild -version | head -1 | sed -E 's/Xcode ([0-9]+).*/\1/')
+          if [ "$major" -lt 26 ]; then
+            echo "Xcode $major is below the upload minimum of 26" >&2
+            exit 1
+          fi
+      - name: Write the API key for the uploader
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p "$HOME/.private_keys"
+          printf '%s' "$ASC_KEY_P8" > "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Prepare manual signing (keychain, certificate, profile)
+        env:
+          DIST_P12_BASE64: ${{ secrets.DIST_P12_BASE64 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/build.keychain-db"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KC"
+          printf '%s' "$DIST_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -P "$DIST_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KC"
+          security list-keychains -d user -s "$KC" login.keychain-db
+          security default-keychain -s "$KC"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "${{ github.workspace }}/Deaths999_AppStore.mobileprovision" "$RUNNER_TEMP/profile.mobileprovision"
+          UUID=$(grep -a -A1 '<key>UUID</key>' "$RUNNER_TEMP/profile.mobileprovision" | grep -Eo '[0-9a-fA-F-]{36}' | head -1)
+          echo "Profile UUID: $UUID"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          security find-identity -v -p codesigning "$KC"
+      - name: Archive (manual signing)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          xcodebuild -project Deaths999/Deaths999.xcodeproj -scheme Deaths999 \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Deaths999.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="Deaths999 AppStore" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            archive
+      - name: Export the IPA (manual signing)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>ca.deaths999.app</key><string>Deaths999 AppStore</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Deaths999.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          ls -l "$RUNNER_TEMP/export"
+      - name: Upload to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          echo "Uploading: $IPA"
+          xcrun altool --upload-app -f "$IPA" -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          rm -rf "$HOME/.private_keys" "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/profile.mobileprovision"
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
