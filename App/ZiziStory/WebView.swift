@@ -75,7 +75,19 @@ struct WebView: UIViewRepresentable {
             guard let webView else { return }
             let controller = UIPrintInteractionController.shared
             controller.printFormatter = webView.viewPrintFormatter()
-            controller.present(animated: true)
+            // v206：加 completionHandler——原為 fire-and-forget，原生列印退出後
+            // 網頁層收不到結束訊號，WebContent 可能停在列印版面狀態（建置 18
+            // 真機症狀：按鈕全失效、捲動白畫面）。回呼在對話框完全關閉後才
+            // 觸發：主執行緒先要求可見檢視重排，再經橋接通知網頁層還原。
+            controller.present(animated: true) { [weak self] _, completed, _ in
+                DispatchQueue.main.async {
+                    guard let self, let webView = self.webView else { return }
+                    webView.setNeedsLayout()
+                    webView.layoutIfNeeded()
+                    let js = "window.ZiziNativeReceive && window.ZiziNativeReceive({type:'printDone', completed:\(completed)});"
+                    webView.evaluateJavaScript(js)
+                }
+            }
         }
 
         /// 原生朗讀後備：網頁層 speechSynthesis 在 WKWebView 可用時優先；

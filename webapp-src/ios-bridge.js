@@ -143,6 +143,9 @@
       try { localStorage.setItem(KEY, msg.unlocked ? "1" : "0"); } catch (e) {}
       try { document.dispatchEvent(new CustomEvent("zizi-unlock-changed", { detail: { unlocked: !!msg.unlocked } })); } catch (e) {}
     }
+    if (msg.type === "printDone") {
+      try { document.dispatchEvent(new CustomEvent("zizi-print-done", { detail: { completed: !!msg.completed } })); } catch (e) {}
+    }
     if (msg.type === "nativeReady") { post({ type: "queryUnlockState" }); }
   };
   post({ type: "webReady" });
