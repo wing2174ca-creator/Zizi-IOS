@@ -34,10 +34,15 @@ struct WebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, AVSpeechSynthesizerDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, AVSpeechSynthesizerDelegate, UIPrintInteractionControllerDelegate {
         let store: StoreKitManager
         weak var webView: WKWebView?
         private let synthesizer = AVSpeechSynthesizer()
+        // v208：列印控制器改為每次新建實例（不用 .shared 單例，避免其狀態
+        // 污染與 completionHandler 在取消時不觸發），由本屬性持有至對話框
+        // 關閉、printDone 送出後才釋放；printDoneSent 保證雙路徑只送一次。
+        private var printController: UIPrintInteractionController?
+        private var printDoneSent = false
         init(store: StoreKitManager) {
             self.store = store
             super.init()
@@ -73,19 +78,40 @@ struct WebView: UIViewRepresentable {
 
         private func presentPrint() {
             guard let webView else { return }
-            let controller = UIPrintInteractionController.shared
+            // v208：建置 19 真機證實 v206 修法仍失敗。Claude 二次審查定案：
+            // (H1) viewPrintFormatter 令 WebContent 命中測試樹停在列印版面
+            // 模式，只有重新載入能重建（網頁層 printDone 改為無條件重載）；
+            // (H2) .shared 控制器的 completionHandler 在取消時可能不觸發。
+            // 本版改為：每次新建控制器實例、設 delegate，completionHandler
+            // 與 delegate 關閉回呼雙路徑送 printDone（sendPrintDone 去重）。
+            let controller = UIPrintInteractionController()
+            controller.delegate = self
             controller.printFormatter = webView.viewPrintFormatter()
-            // v206：加 completionHandler——原為 fire-and-forget，原生列印退出後
-            // 網頁層收不到結束訊號，WebContent 可能停在列印版面狀態（建置 18
-            // 真機症狀：按鈕全失效、捲動白畫面）。回呼在對話框完全關閉後才
-            // 觸發：主執行緒先要求可見檢視重排，再經橋接通知網頁層還原。
-            controller.present(animated: true) { [weak self] _, completed, _ in
-                DispatchQueue.main.async {
-                    guard let self, let webView = self.webView else { return }
-                    webView.setNeedsLayout()
-                    webView.layoutIfNeeded()
-                    let js = "window.ZiziNativeReceive && window.ZiziNativeReceive({type:'printDone', completed:\(completed)});"
-                    webView.evaluateJavaScript(js)
+            printController = controller
+            printDoneSent = false
+            controller.present(animated: true) { [weak self] _, _, _ in
+                self?.sendPrintDone()
+            }
+        }
+
+        func printInteractionControllerDidDismissPrintOptions(_ printInteractionController: UIPrintInteractionController) {
+            sendPrintDone()
+        }
+
+        private func sendPrintDone() {
+            if printDoneSent { return }
+            printDoneSent = true
+            // 延遲 0.3 秒，待對話框關閉動畫完成才觸碰 WebView；先要求重排，
+            // 再經橋接通知網頁層還原並重新載入；控制器延遲 1 秒才釋放，
+            // 避免拆卸與回呼競速。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, let webView = self.webView else { return }
+                webView.setNeedsLayout()
+                webView.layoutIfNeeded()
+                let js = "window.ZiziNativeReceive && window.ZiziNativeReceive({type:'printDone'});"
+                webView.evaluateJavaScript(js)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                    self?.printController = nil
                 }
             }
         }
