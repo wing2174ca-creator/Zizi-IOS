@@ -2,6 +2,17 @@ import SwiftUI
 import WebKit
 import AVFoundation
 
+/// v209：隱藏列印 WebView 專用導航代理（與主 WebView 的 Coordinator 分開，
+/// 避免主畫面的導航回呼被列印工作觸發）。
+private final class PrintJobDelegate: NSObject, WKNavigationDelegate {
+    var onFinish: (() -> Void)?
+    var onFail: (() -> Void)?
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { onFinish?() }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { onFail?() }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { onFail?() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { onFail?() }
+}
+
 /// WKWebView 包裝：自訂 scheme 載入本地包、JS 橋接（ziziBridge）、
 /// 外部連結攔截、列印、原生朗讀（後備）。
 struct WebView: UIViewRepresentable {
@@ -43,6 +54,16 @@ struct WebView: UIViewRepresentable {
         // 關閉、printDone 送出後才釋放；printDoneSent 保證雙路徑只送一次。
         private var printController: UIPrintInteractionController?
         private var printDoneSent = false
+        // v209：PDF 列印工作狀態（隱藏 WebView 產生 PDF 後以 PDF 資料列印）。
+        private var docParts: [Int: String] = [:]
+        private var docExpected = -1
+        private var docTotal = -1
+        private var pdfWebView: WKWebView?
+        private var pdfDelegate: PrintJobDelegate?
+        private var pdfController: UIPrintInteractionController?
+        private var pdfPrintActive = false
+        private var pdfJobId = 0
+        private var pdfJobDone = false
         init(store: StoreKitManager) {
             self.store = store
             super.init()
@@ -68,6 +89,9 @@ struct WebView: UIViewRepresentable {
             case "restore": Task { await store.restore() }
             case "queryUnlockState", "webReady": pushUnlockState(store.isUnlocked)
             case "print": presentPrint()
+            case "printDocStart": handlePrintDocStart(body)
+            case "printDocChunk": handlePrintDocChunk(body)
+            case "printDocEnd": handlePrintDocEnd()
             case "speak": speak(text: body["text"] as? String ?? "", lang: body["lang"] as? String ?? "")
             case "speakStop": synthesizer.stopSpeaking(at: .immediate)
             case "checkVoices": handleCheckVoices(cbId: body["cbId"] as? Int ?? 0)
@@ -95,7 +119,149 @@ struct WebView: UIViewRepresentable {
         }
 
         func printInteractionControllerDidDismissPrintOptions(_ printInteractionController: UIPrintInteractionController) {
-            sendPrintDone()
+            if pdfPrintActive {
+                pdfPrintActive = false
+                finishPdfJob(job: pdfJobId, error: nil)
+            } else {
+                sendPrintDone()
+            }
+        }
+
+        // MARK: v209 列印文件 → PDF → 列印（方案 D3）
+        // 網頁層把 #v2print 連樣式組成獨立 HTML，經橋接分段傳入；本端在
+        // 隱藏 WKWebView 載入、以 UIPrintPageRenderer＋其 viewPrintFormatter
+        // 逐頁繪成真分頁 PDF（createPDF 不分頁，不可用），再以 PDF 資料
+        // 開列印對話框。主 WebView 全程不進入列印模式。
+        private func handlePrintDocStart(_ body: [String: Any]) {
+            docParts = [:]
+            docExpected = body["chunks"] as? Int ?? -1
+            docTotal = body["total"] as? Int ?? -1
+        }
+
+        private func handlePrintDocChunk(_ body: [String: Any]) {
+            guard let i = body["i"] as? Int, let s = body["s"] as? String else { return }
+            docParts[i] = s
+        }
+
+        private func handlePrintDocEnd() {
+            guard docExpected >= 0, docParts.count == docExpected else { sendPrintDocError("incomplete"); return }
+            var html = ""
+            if docTotal > 0 { html.reserveCapacity(docTotal) }
+            for i in 0..<docExpected { html += docParts[i] ?? "" }
+            docParts = [:]
+            if docTotal >= 0 && html.count != docTotal { sendPrintDocError("length"); return }
+            startPdfJob(html: html)
+        }
+
+        private func startPdfJob(html: String) {
+            guard let mainWebView = webView, let host = mainWebView.superview else { sendPrintDocError("noview"); return }
+            pdfWebView?.removeFromSuperview()
+            pdfWebView = nil
+            pdfDelegate = nil
+            pdfJobId += 1
+            let job = pdfJobId
+            pdfJobDone = false
+            pdfPrintActive = false
+            let wv = WKWebView(frame: CGRect(x: -1400, y: 0, width: 595, height: 842), configuration: WKWebViewConfiguration())
+            wv.isUserInteractionEnabled = false
+            let dlg = PrintJobDelegate()
+            dlg.onFinish = { [weak self] in self?.pdfContentLoaded(job: job) }
+            dlg.onFail = { [weak self] in self?.finishPdfJob(job: job, error: "load") }
+            wv.navigationDelegate = dlg
+            host.addSubview(wv)
+            pdfWebView = wv
+            pdfDelegate = dlg
+            wv.loadHTMLString(html, baseURL: nil)
+            // 看門狗：90 秒內未進入列印對話框（即未產生 PDF）視為失敗；
+            // 已進入對話框者由關閉回呼收尾，不在此誤殺。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 90) { [weak self] in
+                guard let self, self.pdfController == nil else { return }
+                self.finishPdfJob(job: job, error: "timeout")
+            }
+        }
+
+        private func pdfContentLoaded(job: Int) {
+            guard job == pdfJobId, !pdfJobDone, pdfWebView != nil else { return }
+            pollPdfReady(job: job, tries: 0)
+        }
+
+        private func pollPdfReady(job: Int, tries: Int) {
+            guard job == pdfJobId, !pdfJobDone, let wv = pdfWebView else { return }
+            let js = "document.readyState + '|' + Array.prototype.every.call(document.images, function(i){ return i.complete; })"
+            wv.evaluateJavaScript(js) { [weak self] result, _ in
+                guard let self, job == self.pdfJobId, !self.pdfJobDone else { return }
+                if (result as? String) == "complete|true" || tries >= 40 {
+                    self.makePdf(job: job)
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                        self?.pollPdfReady(job: job, tries: tries + 1)
+                    }
+                }
+            }
+        }
+
+        private func makePdf(job: Int) {
+            guard job == pdfJobId, !pdfJobDone, let wv = pdfWebView else { return }
+            // v209 定案（Claude 全包審查，2026-12-25）：createPDF 不分頁——
+            // rect 只是裁切矩形、不設 rect 則一頁到底，兩者都不是真分頁。
+            // 正確做法：UIPrintPageRenderer 載入隱藏 WebView 的
+            // viewPrintFormatter，逐頁繪入 PDF 上下文，是唯一使用 WebKit
+            // 真分頁渲染器的路徑（尊重 @page／@media print／格線）。
+            // 分頁解碼在隱藏 WebView 的獨立程序進行，記憶體只與列印文件
+            // 成比例；主 WebView 的程序不會再被列印拖垮。
+            let renderer = UIPrintPageRenderer()
+            renderer.addPrintFormatter(wv.viewPrintFormatter(), startingAtPageAt: 0)
+            let paperRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
+            let printableRect = paperRect.insetBy(dx: 34.02, dy: 34.02)
+            renderer.setValue(NSValue(cgRect: paperRect), forKey: "paperRect")
+            renderer.setValue(NSValue(cgRect: printableRect), forKey: "printableRect")
+            let pages = renderer.numberOfPages
+            guard pages > 0 else { finishPdfJob(job: job, error: "pages"); return }
+            let data = NSMutableData()
+            UIGraphicsBeginPDFContextToData(data, paperRect, nil)
+            if let ctx = UIGraphicsGetCurrentContext() {
+                for i in 0..<pages {
+                    UIGraphicsBeginPDFPage()
+                    renderer.drawPage(at: i, in: ctx.boundingBoxOfClipPath)
+                }
+            }
+            UIGraphicsEndPDFContext()
+            presentPdfPrint(job: job, data: data as Data)
+        }
+
+        private func presentPdfPrint(job: Int, data: Data) {
+            guard job == pdfJobId, !pdfJobDone else { return }
+            let controller = UIPrintInteractionController()
+            controller.delegate = self
+            controller.printingItem = data
+            pdfController = controller
+            pdfPrintActive = true
+            controller.present(animated: true) { [weak self] _, _, _ in
+                guard let self, self.pdfPrintActive else { return }
+                self.pdfPrintActive = false
+                self.finishPdfJob(job: job, error: nil)
+            }
+        }
+
+        private func finishPdfJob(job: Int, error: String?) {
+            guard job == pdfJobId, !pdfJobDone else { return }
+            pdfJobDone = true
+            pdfWebView?.removeFromSuperview()
+            pdfWebView = nil
+            pdfDelegate = nil
+            pdfController = nil
+            pdfPrintActive = false
+            if let error {
+                sendPrintDocError(error)
+            } else {
+                let js = "window.ZiziNativeReceive && window.ZiziNativeReceive({type:'printDocDone'});"
+                webView?.evaluateJavaScript(js)
+            }
+        }
+
+        private func sendPrintDocError(_ message: String) {
+            let js = "window.ZiziNativeReceive && window.ZiziNativeReceive({type:'printDocError', message:'\(message)'});"
+            webView?.evaluateJavaScript(js)
         }
 
         private func sendPrintDone() {

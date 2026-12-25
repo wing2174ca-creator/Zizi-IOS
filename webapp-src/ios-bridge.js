@@ -131,6 +131,16 @@
     requestPurchase: function () { post({ type: "purchase" }); },
     requestRestore: function () { post({ type: "restore" }); },
     printPage: function () { post({ type: "print" }); },
+    /* v209：把獨立列印文件（HTML 字串）分段交外殼，由外殼在隱藏
+       WKWebView 產生 PDF 後列印；主 WebView 不進入列印模式。
+       完成／失敗由原生回呼 printDocDone／printDocError。 */
+    printDoc: function (html) {
+      var s = String(html || "");
+      var CH = 400000, n = Math.ceil(s.length / CH) || 1, i;
+      post({ type: "printDocStart", chunks: n, total: s.length });
+      for (i = 0; i < n; i++) post({ type: "printDocChunk", i: i, s: s.substr(i * CH, CH) });
+      post({ type: "printDocEnd" });
+    },
     speak: function (text, lang) { post({ type: "speak", text: String(text || ""), lang: String(lang || "") }); },
     stopSpeak: function () { post({ type: "speakStop" }); },
     checkVoices: checkVoices,
@@ -145,6 +155,12 @@
     }
     if (msg.type === "printDone") {
       try { document.dispatchEvent(new CustomEvent("zizi-print-done", { detail: { completed: !!msg.completed } })); } catch (e) {}
+    }
+    if (msg.type === "printDocDone") {
+      try { document.dispatchEvent(new CustomEvent("zizi-printdoc-done", { detail: {} })); } catch (e) {}
+    }
+    if (msg.type === "printDocError") {
+      try { document.dispatchEvent(new CustomEvent("zizi-printdoc-error", { detail: { message: String(msg.message || "") } })); } catch (e) {}
     }
     if (msg.type === "nativeReady") { post({ type: "queryUnlockState" }); }
   };
